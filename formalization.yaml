@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Peano Continua Are Not Determined by Their Hausdorff Covering Energies (MathOverflow 144221)"
+  description: >-
+    Unconditional, completely self-contained Lean 4 negative resolution of
+    MathOverflow question 144221 (Joseph Van Name, October 7, 2013), with
+    companion AMS LaTeX paper in paper/mathoverflow_144221.tex. Constructs two
+    explicit two-dimensional Peano continua X and Y (compact, connected,
+    locally connected metrizable spaces) such that every topologically
+    compatible metric on X extends isometrically with a continuous 1-Lipschitz
+    retraction to a topologically compatible metric on Y having the exact same
+    Hausdorff covering energy L(d, h) = L(d', h) for every function h : R -> R
+    (with no continuity, monotonicity, boundedness, or normalization
+    hypotheses on h), and symmetrically every compatible metric on Y extends
+    isometrically with a continuous 1-Lipschitz retraction to a compatible
+    metric on X with identical covering energies for every h : R -> R, yet no
+    nonempty open subset of X is homeomorphic to any nonempty open subset of Y
+    (Mathoverflow144221.exists_peano_spaces_same_coveringEnergy_no_homeomorphic_opens
+    and Mathoverflow144221.mathoverflow_144221).
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.GN", "math.MG", "math.CA"]
+  msc2020: ["28A78", "54F15", "28A75", "54D05", "54E35", "54F50"]
+
+sources:
+  - title: "Peano Continua Are Not Determined by Their Hausdorff Covering Energies"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_144221.tex"
+    relationship: "other"
+    note: "Complete, self-contained unconditional negative resolution of MathOverflow question 144221 via a universal linear covering-energy divergence theorem over [0, 1]^2, a hypothesis-free covering-energy invariance theorem for null bouquets of linearly coverable pointed Peano fibers, a self-absorbing dyadic Wazewski dendrite with explicit entropy bound N(T, t) <= 8/t, a Cantor back-and-forth Dedekind-cut absorption homeomorphism Y+ ~= Y, and free-arc versus topological-triod separation on all nonempty open subsets, accompanied by paper/mathoverflow_144221.tex and paper/mathoverflow_144221.pdf."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Can a compact metrizable space be determined by its Hausdorff measures?"
+    contributors:
+      - name: "Joseph Van Name"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/144221"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/144221"
+    relationship: "background"
+    note: "Original MathOverflow question 144221 posed by Joseph Van Name on October 7, 2013 (edited October 7, 2013; with comments by Pietro Majer), asking whether two Peano spaces whose compatible metrics yield matching Hausdorff covering energies L(., h) across all monotone gauge functions h must share homeomorphic nonempty open subsets."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+
+environment:
+  language: "lean4"
+  language_version: "leanprover/lean4:v4.35.0-rc2"
+  build_command: "lake build"
+  dependencies:
+    - name: "mathlib"
+      url: "https://github.com/leanprover-community/mathlib4"
+      version: "v4.35.0-rc2"
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system constructing the alternating null-bouquet Peano continua X and Y over [0, 1]^2 using a self-absorbing dyadic Wazewski dendrite of linear metric entropy and a Cantor back-and-forth absorption homeomorphism, proving hypothesis-free covering-energy invariance and local triod incompatibility in Mathoverflow144221.lean over only three Mathlib imports, and executing independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 2 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 144221 (Joseph Van Name, 2013); formalized in a single 6,791-line module over 3 selective non-deprecated Mathlib imports without sorry, custom axioms, computational reflection, or heartbeat overrides."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered and formalized the proof in Mathoverflow144221.lean and authored paper/mathoverflow_144221.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and official comparator against an 86-line pure-Mathlib Challenge.lean across both exported theorems (zero sorry, zero computational reflection, zero heartbeat overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity and non-vacuity audit against MathOverflow question 144221, independent verification of all dyadic dendrite entropy bounds and citations, and programmatic alignment check of all 167 declaration references and 49 line-number anchors in paper/mathoverflow_144221.tex."
+
+alignment:
+  namespace: "Mathoverflow144221"
+  statements:
+    - source: "Theorem 1.3 (paper/mathoverflow_144221.tex); Peano continua with bidirectional isometric and 1-Lipschitz retractional covering-energy-preserving metric extensions for all h : R -> R and no homeomorphic nonempty open subsets"
+      lean: "Mathoverflow144221.exists_peano_spaces_same_coveringEnergy_no_homeomorphic_opens"
+      module: "Mathoverflow144221"
+      status: "proved"
+      note: "Constructs Peano spaces X and Y such that compatible metrics in both directions extend isometrically with a continuous 1-Lipschitz retraction preserving L(., h) for every function h : R -> R, while no nonempty open subsets U <= X and V <= Y are homeomorphic."
+    - source: "Negative answer to Question 1.2 (paper/mathoverflow_144221.tex); disproof of MathOverflow question 144221 (Joseph Van Name, 2013)"
+      lean: "Mathoverflow144221.mathoverflow_144221"
+      module: "Mathoverflow144221"
+      status: "proved"
+      note: "Proves the negation of the statement that any two Peano spaces whose compatible metrics have matching covering energies L(., h) for all continuous, monotone, nonnegative gauge functions h : R -> R with h 0 = 0 must possess homeomorphic nonempty open subsets."

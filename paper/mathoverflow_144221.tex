@@ -1,0 +1,660 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in,footskip=24pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\raggedbottom
+\allowdisplaybreaks
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{question}[theorem]{Question}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareRobustCommand{\leandecl}[1]{\texttt{\allowbreak #1}}
+
+\title[Peano Continua and Hausdorff Covering Energies]{Peano Continua Are Not
+  Determined by Their Hausdorff Covering Energies}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 28A78, 54F15; Secondary 28A75, 54D05, 54E35, 54F50}
+\keywords{Hausdorff measure, gauge function, covering energy, compatible
+  metric, Peano continuum, dendrite, topological triod, Cantor back-and-forth
+  method, formal verification, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+
+In 2013, Joseph Van Name asked whether two compact metrizable spaces, or more specifically two Peano spaces (compact, connected, locally connected metrizable spaces), whose families of topologically compatible metrics yield identical Hausdorff covering-energy functionals $h \mapsto L(d, h)$ must be homeomorphic, or at least possess homeomorphic nonempty open subsets. Here, for a compact metric space $(X, d)$ and a gauge function $h : \mathbb{R} \to \mathbb{R}$, the functional $L(d, h) \in [0, \infty]$ is the limit as $\varepsilon \downarrow 0$ of the infimum of finite sums $\sum_{i=1}^n h(a_i)$ over finite open-ball covers $X = \bigcup_{i=1}^n B_d(x_i, a_i)$ with $0 \le a_i < \varepsilon$.
+
+We resolve this question in the negative. We construct two explicit two-dimensional Peano continua $X$ and $Y$ such that every topologically compatible metric $d$ on $X$ extends isometrically, together with a continuous $1$-Lipschitz retraction, to a topologically compatible metric $d'$ on $Y$ satisfying $L(d, h) = L(d', h)$ for every function $h : \mathbb{R} \to \mathbb{R}$ (with no continuity, monotonicity, boundedness, or normalization hypotheses on $h$, and simultaneously preserving classical countable diameter-based Hausdorff measures $\mathcal{H}_d^h(X) = \mathcal{H}_{d'}^h(Y)$ for every nondecreasing gauge $h$), and symmetrically every compatible metric on $Y$ extends isometrically with a continuous $1$-Lipschitz retraction to a compatible metric on $X$ with identical covering energies for every $h : \mathbb{R} \to \mathbb{R}$, yet no nonempty open subset of $X$ is homeomorphic to any nonempty open subset of $Y$. The construction combines a general covering-energy invariance theorem for null bouquets over square-containing continua, a self-absorbing dyadic Wa\.zewski dendrite of linear metric entropy, and a Cantor back-and-forth absorption homeomorphism, and is completely formalized and machine-verified in Lean 4 with Mathlib using no axioms beyond the standard foundational axioms \leandecl{propext}, \leandecl{Classical.\allowbreak choice}, and \leandecl{Quot.\allowbreak sound}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+\subsection{Background and problem statement}
+
+Following Hausdorff \cite{Hausdorff1918} and the general theory of Hausdorff measures for arbitrary gauge functions developed by Rogers \cite{Rogers1970}, Howroyd \cite{Howroyd1995}, and Mattila \cite{Mattila1995}, one associates to a metric space $(X, d)$ and a nondecreasing gauge function $h : [0, \infty) \to [0, \infty)$ with $h(0) = 0$ a family of scale-restricted outer-measure approximations measuring the optimal $h$-cost of covering $X$ at scales smaller than $\varepsilon > 0$. By Szpilrajn's classical theorem \cite{Szpilrajn1937}, the topological dimension of a separable metrizable space $X$ is recovered as the infimum of the Hausdorff dimensions of $(X, d)$ as $d$ ranges over all topologically compatible metrics on $X$; more refined topological invariants obtained by minimizing Hausdorff dimension or generalized Hausdorff measures over compatible metrics have been investigated extensively in geometric measure theory and continuum theory (see for instance Balka, Buczolich, and Elekes \cite{BBE2015}).
+
+Because a single topological invariant such as topological dimension retains only the infimum of critical exponents across compatible metrics, it is natural to ask how much more of the topology of a compact metrizable space $X$ is encoded by the \emph{entire collection} of generalized Hausdorff covering functionals $h \mapsto L(d, h)$ as $d$ ranges over all compatible metrics on $X$. On October 7, 2013, Joseph Van Name posed this question on MathOverflow \cite{VanName2013}.
+
+\begin{definition}[{Covering energy}]
+Let $(X, d)$ be a metric space and let $h : \mathbb{R} \to \mathbb{R}$ be any function. For each $\varepsilon \in \mathbb{R}$, the scale-$\varepsilon$ \emph{covering energy} of $(X, d)$ with respect to $h$ is
+\[
+  E(d, h, \varepsilon) := \inf \left\{ \sum_{(x, a) \in s} \max(h(a), 0) \;\middle|\; s \subset X \times [0, \varepsilon) \text{ finite},\ X = \bigcup_{(x, a) \in s} B_d(x, a) \right\} \in [0, \infty],
+\]
+where $B_d(x, a) := \{y \in X : d(y, x) < a\}$ and $\inf \emptyset = \infty$. Since $E(d, h, \varepsilon)$ is nonincreasing in $\varepsilon$, we define the \emph{covering energy}
+\[
+  L(d, h) := \sup_{n \ge 0} E\left(d, h, \frac{1}{n + 1}\right) = \lim_{\varepsilon \downarrow 0} E(d, h, \varepsilon) \in [0, \infty].
+\]
+When $h$ is nonnegative on $[0, \infty)$, $\max(h(a), 0) = h(a)$ for every $a \in [0, \varepsilon)$. Moreover, any bounded nondecreasing function $h_0 : [0, a_0] \to [0, b_0]$ with $h_0(0) = 0$ (continuous or discontinuous) extends to a nondecreasing nonnegative function $h : \mathbb{R} \to \mathbb{R}$ with $h(0) = 0$ (continuous whenever $h_0$ is continuous) by setting $h(t) := 0$ for $t \le 0$ and $h(t) := h_0(a_0)$ for $t \ge a_0$, without altering $E(d, h, \varepsilon)$ for $0 < \varepsilon \le a_0$ or $L(d, h)$.
+\end{definition}
+
+Recall that by the Hahn--Mazurkiewicz theorem \cite{Hahn1914,Mazurkiewicz1920} (see also Nadler \cite[Chapter~VIII]{Nadler1992}), a \emph{Peano space} (or \emph{Peano continuum}, when nonempty) is a compact, connected, locally connected metrizable space. For simple one-dimensional pairs such as $[0, 1]$ and $S^1$, every compatible metric on $S^1$ admits a matching geodesic-type comparison in one direction (as remarked by Pietro Majer in \cite{VanName2013}), yet the two spaces still share nonempty open subsets homeomorphic to $(0, 1)$. Likewise, attaching a one-dimensional arc $[1, 2] \times \{1\}$ to the unit square $[0, 1]^2$ leaves all two-dimensional gauge functionals unchanged while failing to eliminate shared open disks (as noted by Joseph Van Name in \cite{VanName2013}). Motivated by these examples, Joseph Van Name asked in \cite{VanName2013} whether two Peano spaces $X$ and $Y$ have homeomorphic nonempty open subsets whenever their compatible-metric covering-energy profiles match bidirectionally:
+
+\begin{question}[{Joseph Van Name \cite{VanName2013}}]
+Let $X$ and $Y$ be Peano spaces such that for every metric $d$ inducing the topology of $X$ there exists a metric $d'$ inducing the topology of $Y$ with $L(d, h) = L(d', h)$ for all continuous nondecreasing nonnegative functions $h : \mathbb{R} \to \mathbb{R}$ with $h(0) = 0$, and vice versa. Must there exist nonempty open sets $U \subseteq X$ and $V \subseteq Y$ that are homeomorphic (or even a homeomorphism $X \cong Y$)?
+\end{question}
+
+In a comment on \cite{VanName2013}, Pietro Majer suggested without proof the infinite-dimensional product pair $[0, 1]^{\mathbb{N}}$ and $(S^1)^{\mathbb{N}}$ as a conceivable candidate; no proof or disproof of Question 1.2 (for that pair or any other) appeared in \cite{VanName2013} or in the subsequent literature.
+
+\subsection{Main results}
+
+We answer Question 1.2 in the negative by constructing an explicit pair of finite-dimensional (in fact, two-dimensional) Peano continua $X$ and $Y$ whose compatible metrics satisfy a strong bidirectional isometric extension and $1$-Lipschitz retraction property preserving $L(\cdot, h)$ for \emph{every} function $h : \mathbb{R} \to \mathbb{R}$, while sharing no homeomorphic nonempty open subsets.
+
+\begin{theorem}[{Main theorem}]
+There exist Peano continua $X$ and $Y$ (compact, connected, locally connected metrizable spaces) with the following three properties:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item (Isometric and retractional extension from $X$ to $Y$.) For every metric $d$ inducing the topology of $X$, there exist a metric $d'$ inducing the topology of $Y$, a continuous embedding $f : X \to Y$, and a continuous retraction $r : Y \to X$ with $r \circ f = \mathrm{id}_X$ such that
+\[
+  d'(f(x_1), f(x_2)) = d(x_1, x_2) \quad (x_1, x_2 \in X), \qquad d(r(y_1), r(y_2)) \le d'(y_1, y_2) \quad (y_1, y_2 \in Y),
+\]
+and $L(d, h) = L(d', h)$ for every function $h : \mathbb{R} \to \mathbb{R}$.
+\item (Isometric and retractional extension from $Y$ to $X$.) Symmetrically, for every metric $d$ inducing the topology of $Y$, there exist a metric $d'$ inducing the topology of $X$, a continuous embedding $f : Y \to X$, and a continuous retraction $r : X \to Y$ with $r \circ f = \mathrm{id}_Y$ such that
+\[
+  d'(f(y_1), f(y_2)) = d(y_1, y_2) \quad (y_1, y_2 \in Y), \qquad d(r(x_1), r(x_2)) \le d'(x_1, x_2) \quad (x_1, x_2 \in X),
+\]
+and $L(d, h) = L(d', h)$ for every function $h : \mathbb{R} \to \mathbb{R}$.
+\item (Complete local topological incompatibility.) There do not exist nonempty open subsets $U \subseteq X$ and $V \subseteq Y$ such that $U$ is homeomorphic to $V$. In particular, $X$ and $Y$ are not homeomorphic.
+\end{enumerate}
+\end{theorem}
+
+Specializing properties (1) and (2) of Theorem 1.3 to continuous, nondecreasing, nonnegative functions $h : \mathbb{R} \to \mathbb{R}$ with $h(0) = 0$ immediately refutes Question 1.2 (formalized as \leandecl{mathoverflow\_\allowbreak 144221}). Because Theorem 1.3 imposes no hypotheses whatsoever on $h : \mathbb{R} \to \mathbb{R}$, it also simultaneously refutes the variant in \cite{VanName2013} formulated over arbitrary (possibly discontinuous) bounded nondecreasing gauge functions $h : [0, a] \to [0, b]$ with $h(0) = 0$. Furthermore, as we record in Remark 3.5, the very same compatible metric extensions $(Y, d')$ and $(X, d')$ also preserve classical countable arbitrary-set diameter-based Hausdorff outer measures $\mathcal{H}_d^h(X) = \mathcal{H}_{d'}^h(Y)$ for every nondecreasing gauge function $h : [0, \infty) \to [0, \infty)$ with $h(0) = 0$.
+
+\subsection{Overview of the proof}
+
+The construction rests on an interplay between two-dimensional metric dominance, one-dimensional null-bouquet attachments, and a Cantor--Schr\"oder--Bernstein absorption built from a densely branching dendrite in the tradition of Wa\.zewski \cite{Wazewski1923}.
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \textbf{Universal one-dimensional divergence and null-bouquet invariance (Sections 2 and 3).} If a topological space $Z$ receives a continuous injective map from the unit square $[0, 1]^2$, then \emph{every} compatible metric $d$ on $Z$ (however fractal or distorted) satisfies $L(d, \mathrm{id}) = \infty$ (Proposition 2.3): the left and right vertical edges lie at some positive $d$-distance $d_0 > 0$, and for any $M \ge 1$ the $M + 1$ horizontal slices $[0, 1] \times \{j / M\}$ are pairwise positively separated compact connected sets, each requiring ball-radius sum at least $d_0 / 2$ at sufficiently fine scale. Now attach to $Z$, along an arbitrary sequence of basepoints $(b_m)_{m \ge 0}$ in $Z$, a sequence of pointed compact locally connected metric spaces $(F_m, o_m, \rho_m)$ having connected open root balls, null diameters $\mathrm{diam}(F_m) \to 0$, and linear covering bounds $N(F_m, \rho_m, t) \le C_m / t$ for all $t \in (0, 1)$. The tree-sum metric $d_W$ on the null bouquet $W = Z \vee_{m \ge 0} F_m$ induces a Peano-space topology independent of the choice of compatible metric $d$ on $Z$ (Theorem 3.2) and satisfies $L(d_W, h) = L(d, h)$ for every $h : \mathbb{R} \to \mathbb{R}$ (Theorem 3.4). The key point is a dichotomy combined with uniform Lebesgue slack: if $h(t) \ge c_0 t$ on some $(0, \varepsilon_0)$, then $L(d, h) \ge c_0 L(d, \mathrm{id}) = \infty$, forcing $L(d_W, h) = \infty = L(d, h)$; otherwise $\liminf_{t \downarrow 0} h(t) / t = 0$, and given any finite open cover $Z = \bigcup_i B_d(x_i, a_i)$, compactness of $Z$ yields a uniform slack $\eta > 0$ with $d(z, x_i) + \eta < a_i$, which absorbs all cofinitely many fibers $F_m$ of diameter less than $\eta$ into the unchanged balls $B_{d_W}(\iota(x_i), a_i)$, while the remaining finitely many fibers $F_0, \ldots, F_{M-1}$ are covered by $\le C_m / t$ balls of radius $t$ at total cost $\sum_{m < M} (C_m / t) \max(h(t), 0) < \delta$ along a scale $t \in (0, \min(\varepsilon, 1))$ with $h(t) / t$ sufficiently small.
+\item \textbf{Disjoint dense dyadics and a self-absorbing dendrite (Sections 4 and 5).} Partition the dyadic rationals in $(0, 1)$ into the disjoint countable dense sets $D_0$ (even $2$-adic denominator exponent) and $D_1$ (odd exponent). Cantor's back-and-forth method \cite{Cantor1895} gives an explicit strictly increasing bijection $D_0 \cup D_1 \to D_0$, extending via Dedekind cuts to an orientation-preserving homeomorphism $\sigma : [0, 1] \to [0, 1]$ (Proposition 4.2). Iteratively grafting copies of $(0, 1]$ at every point $e_0(j) \in D_0$ with contraction factor $\beta_j := 4^{-(j+1)}$ and adjoining infinite-address leaves produces a pointed metric dendrite $(T, o, d_T)$ of diameter at most $8 / 3$ with connected open balls, compactness, and explicit covering bound $N(T, d_T, t) \le 8 / t$ for all $t \in (0, 1)$ (Theorem 5.4), proved by decomposing finite word addresses at the threshold $\prod_r 4^{-(j_r + 1)} \ge t / 4$.
+\item \textbf{Alternating bouquets, absorption, and triod obstruction (Section 6).} Starting from $[0, 1]^2$, form $Y$ by attaching $(4^{-1} 2^{-k})$-scaled copies of $T$ along a dense sequence in $[0, 1]^2$; form $X$ by attaching $2^{-m}$-scaled free arcs $[0, 1]$ to $Y$ at every $D_1$-point of every finite-address edge in every attached tree; and form $Y^+$ by attaching $(4^{-1} 2^{-r})$-scaled copies of $T$ to $X$ at every $D_0$-point of every attached free arc. Using $\sigma$, each free arc together with its $D_0$-grafted copies of $T$ becomes a single new copy of $T$ grafted at a $D_1$-point, so $\sigma$ splices $Y^+$ homeomorphically onto $Y$ (Theorem 6.2). Because both $Y \hookrightarrow X$ and $X \hookrightarrow Y^+ \cong Y$ are null bouquets of linearly coverable fibers over spaces containing $[0, 1]^2$, Theorem 3.4 transfers arbitrary compatible metrics in both directions with no change in $L(\cdot, h)$. Yet the $D_1$-attachments are dense in $Y$, so every nonempty open $U \subseteq X$ contains a free open arc homeomorphic to an open interval in $\mathbb{R}$, whereas the $D_0$-branch points are dense in $Y$, so every nonempty open $V \subseteq Y$ contains a topological triod, ruling out any homeomorphism $U \cong V$ by pigeonhole and the intermediate value theorem (Proposition 6.4).
+\end{enumerate}
+\section{Compatible Metrics and the Square-Embedding Lower Bound}
+
+Let $X$ be a topological space. A function $d : X \times X \to \mathbb{R}$ is a \emph{metric} (\leandecl{IsMetric}) if for all $x, y, z \in X$: (i) $d(x, x) = 0$, (ii) $d(x, y) = 0 \implies x = y$, (iii) $d(x, y) = d(y, x)$, and (iv) $d(x, z) \le d(x, y) + d(y, z)$. These axioms imply $d(x, y) \ge 0$ (\leandecl{isMetric\_\allowbreak nonneg}) since $0 = d(x, x) \le d(x, y) + d(y, x) = 2 d(x, y)$. We say that $d$ \emph{induces the topology} of $X$ (\leandecl{InducesTopology}), or is \emph{compatible}, if a subset $S \subseteq X$ is open if and only if for every $x \in S$ there exists $\varepsilon > 0$ with $\{y \in X : d(x, y) < \varepsilon\} \subseteq S$. For any compatible metric $d$, open balls are open (\leandecl{dBall\_\allowbreak isOpen}, \leandecl{dBall\_\allowbreak isOpen\_\allowbreak left}) and $d : X \times X \to \mathbb{R}$ is jointly continuous (\leandecl{inducesTopology\_\allowbreak continuous\_\allowbreak pair}).
+
+\begin{lemma}[{Monotonicity under surjective $1$-Lipschitz maps and homeomorphisms}]
+Let $d_X$ and $d_Y$ be functions on $X \times X$ and $Y \times Y$, and let $r : Y \to X$ be a surjective map satisfying $d_X(r(y_1), r(y_2)) \le d_Y(y_1, y_2)$ for all $y_1, y_2 \in Y$. Then for every function $h : \mathbb{R} \to \mathbb{R}$ and every $\varepsilon \in \mathbb{R}$, we have $E(d_X, h, \varepsilon) \le E(d_Y, h, \varepsilon)$, and consequently $L(d_X, h) \le L(d_Y, h)$. In particular, if $e : Y \to X$ is a bijection and $d_Y(y_1, y_2) := d_X(e(y_1), e(y_2))$, then $L(d_Y, h) = L(d_X, h)$ for all $h : \mathbb{R} \to \mathbb{R}$; if $e$ is a homeomorphism and $d_X$ is a compatible metric on $X$, then $d_Y$ is a compatible metric on $Y$ (\leandecl{isMetric\_\allowbreak comap\_\allowbreak equiv}, \leandecl{inducesTopology\_\allowbreak comap\_\allowbreak homeo}).
+\end{lemma}
+
+\begin{proof}
+Let $s \subset Y \times [0, \varepsilon)$ be any finite admissible cover of $(Y, d_Y)$ and let $s_X := \{(r(y), a) : (y, a) \in s\} \subset X \times [0, \varepsilon)$. For every $x \in X$, write $x = r(y)$ and pick $(y_0, a) \in s$ with $d_Y(y, y_0) < a$; then $d_X(x, r(y_0)) \le d_Y(y, y_0) < a$ and $(r(y_0), a) \in s_X$. Because every summand $\max(h(a), 0)$ lies in $[0, \infty]$, collapsing duplicate elements under $(y, a) \mapsto (r(y), a)$ can only decrease the sum (\leandecl{finset\_\allowbreak sum\_\allowbreak image\_\allowbreak ennreal\_\allowbreak le}), so $E(d_X, h, \varepsilon) \le \sum_{q \in s_X} \max(h(q_2), 0) \le \sum_{p \in s} \max(h(p_2), 0)$. Taking the infimum over $s$ and then the supremum over $\varepsilon = (n + 1)^{-1}$ yields the inequality. The remaining claims are immediate.
+\end{proof}
+
+\begin{lemma}[{Finite open-ball chaining along preconnected sets}]
+Let $d$ be a compatible metric on a topological space $X$, let $S \subseteq X$ be preconnected, and let $t$ be a finite collection of pairs $(x, a) \in X \times [0, \infty)$ such that for every $z \in S$ there exists $(x, a) \in t$ with $d(z, x) < a$. Then for all $u, v \in S$,
+\[
+  d(u, v) \le \sum_{(x, a) \in t} 2 a.
+\]
+\end{lemma}
+
+\begin{proof}
+We maintain a subset $\Sigma \subseteq t$ satisfying two invariants: (i) there exists $(x_0, a_0) \in \Sigma$ with $d(u, x_0) < a_0$, and (ii) every $(x, a) \in \Sigma$ satisfies
+\[
+  d(u, x) \le a + \sum_{(y, b) \in \Sigma \setminus \{(x, a)\}} 2 b.
+\]
+
+Initialize $\Sigma := \{(x_0, a_0)\}$ for any $(x_0, a_0) \in t$ covering $u$, for which both invariants hold immediately. Induct on $|t \setminus \Sigma|$. If there exist $(x', a') \in t \setminus \Sigma$, $(x, a) \in \Sigma$, and $z \in S$ with $d(z, x) < a$ and $d(z, x') < a'$, replace $\Sigma$ by $\Sigma' := \Sigma \cup \{(x', a')\}$: invariant (ii) persists for elements of $\Sigma$ since $2 a' \ge 0$, and for $(x', a')$ the triangle inequality and (ii) at $(x, a)$ give
+\[
+  d(u, x') \le d(u, x) + d(x, z) + d(z, x') \le \left(a + \sum_{q \in \Sigma \setminus \{(x, a)\}} 2 q_2\right) + a + a' = a' + \sum_{q \in \Sigma} 2 q_2.
+\]
+
+If no such triple exists (including when $t \setminus \Sigma = \emptyset$), then the open sets $U_1 := \bigcup_{(x, a) \in \Sigma} B_d(x, a)$ and $U_2 := \bigcup_{(x', a') \in t \setminus \Sigma} B_d(x', a')$ cover $S$, have disjoint traces on $S$, and satisfy $u \in S \cap U_1$. By preconnectedness of $S$, we must have $v \in U_1$. Picking $(x, a) \in \Sigma$ with $d(v, x) < a$ gives
+\[
+  d(u, v) \le d(u, x) + d(x, v) \le a + \sum_{q \in \Sigma \setminus \{(x, a)\}} 2 q_2 + a = \sum_{q \in \Sigma} 2 q_2 \le \sum_{p \in t} 2 p_2. \qedhere
+\]
+\end{proof}
+
+\begin{proposition}[{Universal linear divergence over $[0, 1]^2$}]
+Let $Z$ be a topological space admitting a continuous injective map $\Phi : [0, 1]^2 \to Z$. Then every compatible metric $d$ on $Z$ satisfies $L(d, \mathrm{id}) = \infty$.
+\end{proposition}
+
+\begin{proof}
+First, the compact nonempty subsets $K_0 := \Phi(\{0\} \times [0, 1])$ and $K_1 := \Phi(\{1\} \times [0, 1])$ are disjoint by injectivity of $\Phi$. Since $d$ attains its minimum on the compact nonempty product $K_0 \times K_1$ (\leandecl{exists\_\allowbreak pos\_\allowbreak sep\_\allowbreak compact}), there exists $d_0 > 0$ such that $d(x, y) \ge d_0$ for all $x \in K_0$ and $y \in K_1$.
+
+Suppose for contradiction that $L(d, \mathrm{id}) < \infty$, set $B := L(d, \mathrm{id}) + 1$, and choose an integer $M \ge 1$ with $(M + 1)(d_0 / 2) > B$. For each $j \in \{0, 1, \ldots, M\}$, consider the horizontal slice $S_j := \Phi([0, 1] \times \{j / M\})$. Each $S_j$ is compact, nonempty, and preconnected (as the continuous image of $[0, 1] \times \{j / M\}$), and $S_{j_1} \cap S_{j_2} = \emptyset$ whenever $j_1 \ne j_2$. Taking the minimum of the pairwise separations over the finitely many pairs $j_1 \ne j_2$, we obtain $\delta > 0$ such that $d(z_1, z_2) \ge \delta$ whenever $z_1 \in S_{j_1}$, $z_2 \in S_{j_2}$, and $j_1 \ne j_2$.
+
+Choose $n \in \mathbb{N}$ with $2 (n + 1)^{-1} \le \delta$, and let $s \subset Z \times [0, (n + 1)^{-1})$ be any finite admissible open-ball cover of $(Z, d)$. For each $j \in \{0, \ldots, M\}$, let $s_j := \{(x, a) \in s : \exists z \in S_j,\ d(z, x) < a\}$. The sets $s_0, \ldots, s_M$ are pairwise disjoint: if $(x, a) \in s_{j_1} \cap s_{j_2}$ with witnesses $z_1 \in S_{j_1}$ and $z_2 \in S_{j_2}$ ($j_1 \ne j_2$), then $\delta \le d(z_1, z_2) \le d(z_1, x) + d(x, z_2) < 2 a < 2 (n + 1)^{-1} \le \delta$, impossible. Applying Lemma 2.2 to $S_j$ with endpoints $u_j := \Phi(0, j / M) \in K_0$ and $v_j := \Phi(1, j / M) \in K_1$ gives $d_0 \le d(u_j, v_j) \le 2 \sum_{p \in s_j} p_2$, so $\sum_{p \in s_j} p_2 \ge d_0 / 2$. Since $s_0, \ldots, s_M \subseteq s$ are pairwise disjoint and every $p \in s$ has $p_2 \ge 0$,
+\[
+  \sum_{p \in s} p_2 \ge \sum_{j=0}^M \sum_{p \in s_j} p_2 \ge (M + 1)\frac{d_0}{2}.
+\]
+
+Taking the infimum over $s$ gives $B \le (M + 1)(d_0 / 2) \le E(d, \mathrm{id}, (n + 1)^{-1}) \le L(d, \mathrm{id})$, contradicting $B = L(d, \mathrm{id}) + 1$.
+\end{proof}
+
+\section{Null-Bouquet Peano Spaces and Covering-Energy Invariance}
+
+We next formulate a general null-bouquet construction attaching countably many shrinking pointed metric fibers to a base space $Z$.
+
+\begin{definition}[{Null fiber datum and tree-sum bouquet}]
+Let $Z$ be a set. A \emph{null fiber datum} $\mathcal{D}$ over $Z$ consists of an attachment sequence $b : \mathbb{N} \to Z$ and a sequence of pointed metric spaces $(F_m, o_m, \rho_m)_{m \ge 0}$ such that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item each $(F_m, \rho_m)$ is compact and locally connected;
+\item for every $m \in \mathbb{N}$ and $r > 0$, the open root ball $\{u \in F_m : \rho_m(o_m, u) < r\}$ is connected;
+\item (\emph{null diameters}) for every $\eta > 0$, there exists $M \in \mathbb{N}$ such that $\rho_m(u, v) < \eta$ for all $m \ge M$ and all $u, v \in F_m$;
+\item (\emph{linear metric entropy}) for every $m \in \mathbb{N}$, there exists $C_m > 0$ such that for every $t \in (0, 1)$, there is a finite subset $A \subseteq F_m$ with $|A| \le C_m / t$ and $F_m = \bigcup_{a \in A} \{u \in F_m : \rho_m(u, a) < t\}$.
+\end{enumerate}
+\end{definition}
+
+The \emph{null bouquet} is the disjoint union
+
+\[
+  \mathcal{B}(\mathcal{D}) := Z \sqcup \bigsqcup_{m=0}^\infty (F_m \setminus \{o_m\}),
+\]
+equipped with the base inclusion $\iota : Z \to \mathcal{B}(\mathcal{D})$ (\leandecl{bInl}), the fiber inclusions $\kappa_m : F_m \to \mathcal{B}(\mathcal{D})$ (\leandecl{bFiber}) sending $o_m$ to $\iota(b_m)$ and $u \ne o_m$ to $(m, u)$, the retraction $\pi : \mathcal{B}(\mathcal{D}) \to Z$ (\leandecl{bRetract}) sending $\iota(z) \mapsto z$ and $(m, u) \mapsto b_m$, and the height $\mathrm{ht} : \mathcal{B}(\mathcal{D}) \to [0, \infty)$ (\leandecl{bHeight}) sending $\iota(z) \mapsto 0$ and $(m, u) \mapsto \rho_m(o_m, u)$. Given any function $d : Z \times Z \to \mathbb{R}$, the \emph{tree-sum distance} $d_{\mathcal{D}} : \mathcal{B}(\mathcal{D}) \times \mathcal{B}(\mathcal{D}) \to \mathbb{R}$ (\leandecl{bDist}) is defined by
+
+\[
+  d_{\mathcal{D}}(w_1, w_2) := \begin{cases} \rho_m(u_1, u_2) & \text{if } w_1 = (m, u_1),\ w_2 = (m, u_2) \text{ (same } m\text{)}, \\ \mathrm{ht}(w_1) + d(\pi(w_1), \pi(w_2)) + \mathrm{ht}(w_2) & \text{otherwise.} \end{cases}
+\]
+\begin{theorem}[{Peano structure and metric compatibility of null bouquets}]
+Let $(Z, d_0)$ be a metric space and let $\mathcal{D}$ be a null fiber datum over $Z$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every metric $d$ on $Z$, $d_{\mathcal{D}}$ is a metric on $\mathcal{B}(\mathcal{D})$ satisfying $d_{\mathcal{D}}(\iota(z_1), \iota(z_2)) = d(z_1, z_2)$, $d_{\mathcal{D}}(\kappa_m(u_1), \kappa_m(u_2)) = \rho_m(u_1, u_2)$, $\pi(\iota(z)) = z$, and $d(\pi(w_1), \pi(w_2)) \le d_{\mathcal{D}}(w_1, w_2)$.
+\item Endow $\mathcal{B}(\mathcal{D})$ with the metric space structure $(d_0)_{\mathcal{D}}$ (\leandecl{bouquetMetricSpace}), so that $\mathcal{B}(\mathcal{D})$ is metrizable and $\iota$, each $\kappa_m$, $\pi$, and $\mathrm{ht}$ are continuous. Then for every compatible metric $d$ on $Z$, the metric $d_{\mathcal{D}}$ induces the exact same topology on $\mathcal{B}(\mathcal{D})$.
+\item If $Z$ is compact (respectively connected, locally connected), then $\mathcal{B}(\mathcal{D})$ is compact (respectively connected, locally connected). In particular, if $Z$ is a Peano space, then $\mathcal{B}(\mathcal{D})$ is a Peano space.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Reflexivity and symmetry are immediate, and positivity uses $\mathrm{ht}(m, u) = \rho_m(o_m, u) > 0$ for $u \ne o_m$. For the triangle inequality $d_{\mathcal{D}}(w_1, w_3) \le d_{\mathcal{D}}(w_1, w_2) + d_{\mathcal{D}}(w_2, w_3)$, if $w_1 = (m, u_1)$ and $w_3 = (m, u_3)$ lie in the same fiber, either $w_2 = (m, u_2)$ (where $\rho_m$'s triangle inequality applies) or $w_2$ lies outside fiber $m$ (where $\rho_m(u_1, u_3) \le \rho_m(o_m, u_1) + \rho_m(o_m, u_3) \le d_{\mathcal{D}}(w_1, w_2) + d_{\mathcal{D}}(w_2, w_3)$). If $w_1, w_3$ do not share a fiber and $w_1 = (m, u_1), w_2 = (m, u_2)$ do, then $\pi(w_1) = \pi(w_2) = b_m$ and $\rho_m(o_m, u_1) \le \rho_m(u_1, u_2) + \rho_m(o_m, u_2)$ settles the bound; the case $w_2, w_3$ in one fiber is symmetric, and when no two lie in one fiber the inequality follows from $d$'s triangle inequality and $2\,\mathrm{ht}(w_2) \ge 0$. The isometric and $1$-Lipschitz identities (\leandecl{bDist\_\allowbreak bInl}, \leandecl{bDist\_\allowbreak bFiber}, \leandecl{bRetract\_\allowbreak nonexpansive}) are direct from the definition.
+
+(2) Let $d$ be any compatible metric on $Z$ and fix $w \in \mathcal{B}(\mathcal{D})$ and $\varepsilon > 0$. If $w = (m, u)$, then for $\delta := \min(\varepsilon, \rho_m(o_m, u)) > 0$, any $w'$ with $d_{\mathcal{D}}(w, w') < \delta$ must be of the form $(m, u')$ with $\rho_m(u, u') < \varepsilon$, giving $(d_0)_{\mathcal{D}}(w, w') = \rho_m(u, u') < \varepsilon$, and conversely with $d$ and $d_0$ interchanged. If $w = \iota(z)$, compatibility of $d$ and $d_0$ yields $\delta_1 > 0$ such that $d(z, z') < \delta_1 \implies d_0(z, z') < \varepsilon / 2$; setting $\delta := \min(\delta_1, \varepsilon / 2)$, any $w'$ with $d_{\mathcal{D}}(\iota(z), w') < \delta$ satisfies $d(z, \pi(w')) < \delta_1$ and $\mathrm{ht}(w') < \varepsilon / 2$, hence $(d_0)_{\mathcal{D}}(\iota(z), w') = d_0(z, \pi(w')) + \mathrm{ht}(w') < \varepsilon$, and symmetrically in the reverse direction.
+
+(3) \emph{Compactness.} Let $\{U_\alpha\}$ be an open cover of $\mathcal{B}(\mathcal{D})$. For each $z \in Z$, choose $\alpha_z$ and $\varepsilon_z > 0$ with $B(\iota(z), 2 \varepsilon_z) \subseteq U_{\alpha_z}$. By compactness of $Z$, select a finite set $F \subseteq Z$ with $Z = \bigcup_{z \in F} B_Z(z, \varepsilon_z)$. If $F = \emptyset$, then $Z$ and $\mathcal{B}(\mathcal{D})$ are empty. Otherwise set $\eta := \min_{z \in F} \varepsilon_z > 0$ and use null diameters to choose $M$ with $\mathrm{diam}_{\rho_m}(F_m) < \eta$ for all $m \ge M$. For every $w = (m, u)$ with $m \ge M$, pick $z_0 \in F$ with $d_0(b_m, z_0) < \varepsilon_{z_0}$; then $(d_0)_{\mathcal{D}}(w, \iota(z_0)) = \rho_m(o_m, u) + d_0(b_m, z_0) < \eta + \varepsilon_{z_0} \le 2 \varepsilon_{z_0}$, so $w \in U_{\alpha_{z_0}}$. Each of the remaining finitely many compact sets $\kappa_m(F_m)$ ($0 \le m < M$) is covered by finitely many $U_\alpha$, yielding a finite subcover of $\mathcal{B}(\mathcal{D})$.
+
+\emph{Connectedness and local connectedness.} For any connected subset $U \subseteq Z$ and $r > 0$, the slice $S(U, r) := \{w \in \mathcal{B}(\mathcal{D}) : \pi(w) \in U,\ \mathrm{ht}(w) < r\}$ is connected (\leandecl{bouquet\_\allowbreak sub\_\allowbreak connected}): $\iota(U) \subseteq S(U, r)$ is connected and nonempty, and every $(m, u) \in S(U, r)$ lies in $\kappa_m(\{v \in F_m : \rho_m(o_m, v) < r\}) \subseteq S(U, r)$, which is connected by axiom (2) and meets $\iota(U)$ at $\kappa_m(o_m) = \iota(b_m)$. When $Z$ is connected, $\mathcal{B}(\mathcal{D}) = \bigcup_{n \ge 0} S(Z, n + 1)$ is an increasing union of connected sets sharing a common point, hence connected. When $Z$ is locally connected, for $w = \iota(z)$ and $\varepsilon > 0$ we choose an open connected neighborhood $U \subseteq B_Z(z, \varepsilon / 2)$ of $z$, giving an open connected neighborhood $S(U, \varepsilon / 2) \subseteq B(\iota(z), \varepsilon)$ of $\iota(z)$ (as $\pi$ and $\mathrm{ht}$ are continuous); for $w = (m, u)$ we choose an open connected neighborhood $W \subseteq \{v \in F_m : \rho_m(u, v) < \min(\varepsilon, \rho_m(o_m, u))\}$ of $u$ in $F_m$, whose image $\kappa_m(W) \subseteq B(w, \varepsilon)$ is open and connected since $o_m \notin W$ and small balls in fiber $m$ stay in fiber $m$.
+\end{proof}
+
+\begin{lemma}[{Continuity criterion on null bouquets; \leandecl{bouquet\_\allowbreak continuous}}]
+Let $Z$ and $E$ be metric spaces, let $\mathcal{D}$ be a null fiber datum over $Z$, and let $g : \mathcal{B}(\mathcal{D}) \to E$ be a function such that $g \circ \iota$ is continuous, $g \circ \kappa_m$ is continuous for every $m \in \mathbb{N}$, and for every $\varepsilon > 0$ there exists $M \in \mathbb{N}$ such that $d_E(g(\kappa_m(u)), g(\iota(b_m))) < \varepsilon$ for all $m \ge M$ and all $u \in F_m$. Then $g$ is continuous.
+\end{lemma}
+
+\begin{proof}
+Fix $w \in \mathcal{B}(\mathcal{D})$ and $\varepsilon > 0$. If $w = (m, u)$, choose $\delta_1 > 0$ by continuity of $g \circ \kappa_m$ at $u$ and set $\delta := \min(\delta_1, \rho_m(o_m, u)) > 0$; every $w' \in B(w, \delta)$ lies in fiber $m$ with $\rho_m(u', u) < \delta_1$, giving $d_E(g(w'), g(w)) < \varepsilon$. If $w = \iota(z)$, choose $\delta_Z > 0$ with $d_Z(z', z) < \delta_Z \implies d_E(g(\iota(z')), g(\iota(z))) < \varepsilon / 2$, choose $M$ from the null-oscillation hypothesis for $\varepsilon / 2$, and for each $m < M$ choose $\delta_m > 0$ by continuity of $g \circ \kappa_m$ at $o_m$ (noting that $\kappa_m(o_m) = \iota(b_m)$) such that $d_E(g(\kappa_m(u)), g(\iota(b_m))) < \varepsilon / 2$ whenever $\rho_m(o_m, u) < \delta_m$. Set $\delta := \min(\delta_Z, \min_{m < M} \delta_m) > 0$. For $w' \in B(\iota(z), \delta)$, if $w' = \iota(z')$ then $d_Z(z', z) < \delta_Z$; if $w' = (m, u)$ then $d_Z(b_m, z) < \delta_Z$ and $\rho_m(o_m, u) < \delta$, so $d_E(g(\kappa_m(u)), g(\iota(b_m))) < \varepsilon / 2$ both for $m < M$ (as $\delta \le \delta_m$) and for $m \ge M$ (by choice of $M$), whence $d_E(g(w'), g(\iota(z))) < \varepsilon$ by the triangle inequality.
+\end{proof}
+
+\begin{theorem}[{Covering-energy invariance under null bouquets; \leandecl{bouquet\_\allowbreak L\_\allowbreak eq}}]
+Let $Z$ be a compact nonempty topological space, let $\mathcal{D}$ be a null fiber datum over $Z$, and let $d$ be a compatible metric on $Z$ with $L(d, \mathrm{id}) = \infty$. Then for every function $h : \mathbb{R} \to \mathbb{R}$,
+\[
+  L(d_{\mathcal{D}}, h) = L(d, h).
+\]
+\end{theorem}
+
+\begin{proof}
+Because $\pi : \mathcal{B}(\mathcal{D}) \to Z$ is surjective and satisfies $d(\pi(w_1), \pi(w_2)) \le d_{\mathcal{D}}(w_1, w_2)$, Lemma 2.1 gives $L(d, h) \le L(d_{\mathcal{D}}, h)$. For the reverse inequality $L(d_{\mathcal{D}}, h) \le L(d, h)$, we divide into two complementary cases.
+
+\emph{Case 1:} There exist $c_0 > 0$ and $\varepsilon_0 > 0$ such that $h(t) \ge c_0 t$ for all $t \in (0, \varepsilon_0)$. Choose $N \in \mathbb{N}$ with $(N + 1)^{-1} \le \varepsilon_0$. For any $k \in \mathbb{N}$, set $n := \max(k, N)$, so $(n + 1)^{-1} \le \varepsilon_0$ and $(n + 1)^{-1} \le (k + 1)^{-1}$. Given any finite cover $s \subset Z \times [0, (n + 1)^{-1})$ of $(Z, d)$, the filtered set $s' := \{p \in s : p_2 > 0\}$ still covers $Z$ (as $d(z, p_1) \ge 0$ excludes $p_2 = 0$), and every $p \in s'$ satisfies $0 < p_2 < \varepsilon_0$, whence $c_0 p_2 \le h(p_2)$. Therefore
+\[
+  c_0 E\left(d, \mathrm{id}, \frac{1}{k + 1}\right) \le c_0 E\left(d, \mathrm{id}, \frac{1}{n + 1}\right) \le \sum_{p \in s'} c_0 p_2 \le \sum_{p \in s'} \max(h(p_2), 0) \le \sum_{p \in s} \max(h(p_2), 0).
+\]
+
+Taking the infimum over $s$ yields $c_0 E(d, \mathrm{id}, (k + 1)^{-1}) \le E(d, h, (n + 1)^{-1}) \le L(d, h)$ for every $k \in \mathbb{N}$. Taking the supremum over $k$ and using $c_0 > 0$ and $L(d, \mathrm{id}) = \infty$ gives $L(d, h) = \infty$, so $L(d_{\mathcal{D}}, h) \le L(d, h)$ holds trivially.
+
+\emph{Case 2:} For every $c_0 > 0$ and every $\varepsilon_0 > 0$, there exists $t \in (0, \varepsilon_0)$ such that $h(t) < c_0 t$. Fix $n \in \mathbb{N}$, set $\varepsilon := (n + 1)^{-1} > 0$, let $s \subset Z \times [0, \varepsilon)$ be any finite admissible open-ball cover of $(Z, d)$, and let $\delta > 0$. Since $Z$ is nonempty, $s$ is nonempty, and the pointwise slack function
+\[
+  \psi(z) := \max_{(x, a) \in s} (a - d(z, x))
+\]
+
+is continuous on the compact nonempty space $Z$ and strictly positive at every point. Attaining its minimum at some $z_0 \in Z$ and setting $\eta := \psi(z_0) / 2 > 0$, we obtain for every $z \in Z$ a pair $(x, a) \in s$ such that $d(z, x) + \eta < a$ (\leandecl{exists\_\allowbreak cover\_\allowbreak lebesgue\_\allowbreak slack}).
+
+Choose $M \in \mathbb{N}$ such that $\rho_m(u, v) < \eta$ for all $m \ge M$ and $u, v \in F_m$, and let $C_{\mathrm{tot}} := 1 + \sum_{m=0}^{M-1} C_m > 0$, where $C_m > 0$ is the linear covering constant of $F_m$. By the Case 2 hypothesis with $c_0 := \delta / C_{\mathrm{tot}}$ and $\varepsilon_0 := \min(\varepsilon, 1)$, choose $t \in (0, \min(\varepsilon, 1))$ with $h(t) < (\delta / C_{\mathrm{tot}}) t$. For each $0 \le m < M$, since $0 < t < 1$, pick a finite set $A_m \subseteq F_m$ with $|A_m| \le C_m / t$ such that every $u \in F_m$ has some $a \in A_m$ with $\rho_m(u, a) < t$. Define the finite family
+\[
+  s_W := \{(\iota(x), a) : (x, a) \in s\} \cup \bigcup_{m=0}^{M-1} \{(\kappa_m(a), t) : a \in A_m\} \subset \mathcal{B}(\mathcal{D}) \times [0, \varepsilon).
+\]
+
+Every $w \in \mathcal{B}(\mathcal{D})$ is covered by $s_W$:
+\begin{itemize}[leftmargin=1.8em]
+\item if $w = \iota(z)$, pick $(x, a) \in s$ with $d(z, x) + \eta < a$; then $d_{\mathcal{D}}(\iota(z), \iota(x)) = d(z, x) < a$;
+\item if $w = (m, u)$ with $m \ge M$, pick $(x, a) \in s$ with $d(b_m, x) + \eta < a$; then $d_{\mathcal{D}}(w, \iota(x)) = \rho_m(o_m, u) + d(b_m, x) < \eta + d(b_m, x) < a$;
+\item if $w = (m, u)$ with $m < M$, pick $a \in A_m$ with $\rho_m(u, a) < t$; then we have $d_{\mathcal{D}}(w, \kappa_m(a)) = d_{\mathcal{D}}(\kappa_m(u), \kappa_m(a)) = \rho_m(u, a) < t$.
+\end{itemize}
+
+Moreover, the total extra cost contributed by the fiber balls is at most $\delta$: if $h(t) \le 0$ then $\max(h(t), 0) = 0 \le \delta$, whereas if $h(t) > 0$ then
+\[
+  \sum_{m=0}^{M-1} |A_m| h(t) \le \sum_{m=0}^{M-1} \frac{C_m}{t} \cdot \frac{\delta}{C_{\mathrm{tot}}} t = \frac{\sum_{m=0}^{M-1} C_m}{C_{\mathrm{tot}}}\,\delta \le \delta.
+\]
+
+Hence $E(d_{\mathcal{D}}, h, \varepsilon) \le \sum_{p \in s} \max(h(p_2), 0) + \delta$. Since $\delta > 0$ was arbitrary, $E(d_{\mathcal{D}}, h, \varepsilon) \le E(d, h, \varepsilon)$ for every $\varepsilon = (n + 1)^{-1}$, and taking the supremum over $n$ yields $L(d_{\mathcal{D}}, h) \le L(d, h)$.
+\end{proof}
+
+\begin{remark}[{Simultaneous invariance of countable diameter-based Hausdorff outer measures}]
+Let $\mathcal{H}_d^h(Z) := \lim_{\varepsilon \downarrow 0} \inf \{\sum_{i=1}^\infty h(\mathrm{diam}_d(E_i)) : Z = \bigcup_{i=1}^\infty E_i,\ \mathrm{diam}_d(E_i) < \varepsilon\}$ be the classical Hausdorff outer measure for any nondecreasing gauge function $h : [0, \infty) \to [0, \infty)$ with $h(0) = 0$ \cite{Hausdorff1918,Rogers1970}. If $Z$ contains a homeomorphic copy of $[0, 1]^2$, then $\mathcal{H}_d^{\mathrm{id}}(Z) = \infty$ for every compatible metric $d$ (using the $1$-Lipschitz map $z \mapsto d(z, K_0)$ along the $M + 1$ disjoint horizontal slices of Proposition 2.3), and the same tree-sum metric $d_{\mathcal{D}}$ satisfies $\mathcal{H}_{d_{\mathcal{D}}}^h(\mathcal{B}(\mathcal{D})) = \mathcal{H}_d^h(Z)$: the $1$-Lipschitz surjection $\pi$ gives $\mathcal{H}_d^h(Z) \le \mathcal{H}_{d_{\mathcal{D}}}^h(\mathcal{B}(\mathcal{D}))$; if $\liminf_{s \downarrow 0} h(s) / s > 0$ then $\mathcal{H}_d^h(Z) = \infty$; and if $\liminf_{s \downarrow 0} h(s) / s = 0$ then every fiber has $\mathcal{H}_{\rho_m}^h(F_m) \le \liminf_{s \downarrow 0} (2 C_m / s) h(s) = 0$ (covering $F_m$ by $\le C_m / (s / 2)$ open balls of radius $s / 2$ and hence diameter at most $s$), so countable subadditivity gives $\mathcal{H}_{d_{\mathcal{D}}}^h(\mathcal{B}(\mathcal{D})) \le \mathcal{H}_d^h(Z) + \sum_{m=0}^\infty \mathcal{H}_{\rho_m}^h(F_m) = \mathcal{H}_d^h(Z)$. Consequently, our compatible metric extensions in Theorem 1.3 preserve $\mathcal{H}_d^h$ and $L(d, h)$ alike.
+\end{remark}
+
+\section{Disjoint Dense Dyadics and the Cantor Back-and-Forth Homeomorphism}
+
+Partition the dyadic rationals in $(0, 1)$ according to the parity of their reduced $2$-adic denominator exponent:
+
+\[
+  D_0 := \left\{ \frac{2 i + 1}{2^{2(k+1)}} : k \in \mathbb{N},\ 0 \le i < 2^{2k+1} \right\}, \qquad D_1 := \left\{ \frac{2 i + 1}{2^{2k+1}} : k \in \mathbb{N},\ 0 \le i < 2^{2k} \right\}.
+\]
+\begin{lemma}[{Explicit disjoint dense enumerations}]
+Enumerating pairs $(k, i)$ in blocks of size $2^{2k+1}$ (via \leandecl{decEven}, \leandecl{encEven}) and $2^{2k}$ (via \leandecl{decOdd}, \leandecl{encOdd}) yields explicit bijections $e_0 : \mathbb{N} \to D_0$ (\leandecl{dyad0}) and $e_1 : \mathbb{N} \to D_1$ (\leandecl{dyad1}) with values in $(0, 1)$ such that $D_0 \cap D_1 = \emptyset$ and both $D_0$ and $D_1$ are dense in $[0, 1]$: for every $0 \le a < b \le 1$, there exist $n, m \in \mathbb{N}$ with $a < e_0(n) < b$ and $a < e_1(m) < b$.
+\end{lemma}
+
+\begin{proof}
+Unique factorization of $(2 i + 1) 2^e$ into an odd factor and a power of $2$ (\leandecl{odd\_\allowbreak mul\_\allowbreak two\_\allowbreak pow\_\allowbreak eq}) shows that $e_0$ and $e_1$ are injective and that $e_0(n) \ne e_1(m)$ for all $n, m \in \mathbb{N}$ since $2(k_1 + 1) \ne 2 k_2 + 1$. Given $0 \le a < b \le 1$, pick $k \in \mathbb{N}$ with $P := 2^{2(k+1)} > 2 / (b - a)$, let $u := \lfloor a P \rfloor$, and let $i := \lfloor (u + 1) / 2 \rfloor$. Then $a P < u + 1 \le 2 i + 1 \le u + 2 \le a P + 2 < b P \le P$, so $0 \le i < 2^{2k+1}$ and $a < (2 i + 1) / P < b$. The same calculation with $P := 2^{2k+1}$ gives density of $D_1$.
+\end{proof}
+
+Define the combined valuation $\nu : \mathbb{N} \sqcup \mathbb{N} \to (0, 1)$ (\leandecl{dyadVal}) by $\nu(\mathrm{inl}(j)) := e_0(j)$ and $\nu(\mathrm{inr}(l)) := e_1(l)$. By Lemma 4.1, $\nu$ is injective with image $D_0 \cup D_1$, and both $(\mathbb{N} \sqcup \mathbb{N}, <_\nu)$ and $(\mathbb{N}, <_{e_0})$ are countable dense linear orders without endpoints.
+
+\begin{proposition}[{Cantor back-and-forth bijection and Dedekind-cut homeomorphism}]
+There exist a bijection $\beta : \mathbb{N} \sqcup \mathbb{N} \to \mathbb{N}$ (\leandecl{dyadEquiv}) and a function $\sigma : \mathbb{R} \to \mathbb{R}$ (\leandecl{sigmaMap}) such that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item for all $a, b \in \mathbb{N} \sqcup \mathbb{N}$, $\nu(a) < \nu(b) \iff e_0(\beta(a)) < e_0(\beta(b))$; writing $\alpha(j) := \beta(\mathrm{inl}(j))$ (\leandecl{alphaMap}) and $\gamma(l) := \beta(\mathrm{inr}(l))$ (\leandecl{gammaMap}), the maps $\alpha, \gamma : \mathbb{N} \to \mathbb{N}$ are injective with $\mathbb{N} = \alpha(\mathbb{N}) \sqcup \gamma(\mathbb{N})$;
+\item $\sigma(0) = 0$, $\sigma(1) = 1$, $\sigma$ is strictly increasing and continuous on $[0, 1]$, $\sigma((0, 1]) = (0, 1]$, and $\sigma(e_0(j)) = e_0(\alpha(j))$ and $\sigma(e_1(l)) = e_0(\gamma(l))$ for all $j, l \in \mathbb{N}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Following Cantor \cite{Cantor1895}, build an increasing chain of finite lists $L_0 \subseteq L_1 \subseteq \cdots$ of pairs in $(\mathbb{N} \sqcup \mathbb{N}) \times \mathbb{N}$ (\leandecl{bfChain}), each strictly order-preserving (\leandecl{BFGood}): $L_0 := []$, and at step $n + 1$ we first extend $L_n$ to include the $n$-th element $a_n$ of $\mathbb{N} \sqcup \mathbb{N}$ (\leandecl{bfForward}) by inserting $(a_n, j)$ with $\max(\{0\} \cup \{e_0(j') : (a', j') \in L_n,\ \nu(a') < \nu(a_n)\}) < e_0(j) < \min(\{1\} \cup \{e_0(j') : (a', j') \in L_n,\ \nu(a_n) < \nu(a')\})$ via \leandecl{exists\_\allowbreak order\_\allowbreak gap} and density of $D_0$, and then extend similarly to include $n \in \mathbb{N}$ in the second coordinate (\leandecl{bfBackward}) using density of $D_0 \subseteq D_0 \cup D_1$. The union of all $L_n$ is the graph of a strictly order-preserving bijection $\beta : \mathbb{N} \sqcup \mathbb{N} \to \mathbb{N}$.
+
+(2) Define $\sigma(x) := \sup(\{0\} \cup \{e_0(\beta(a)) : a \in \mathbb{N} \sqcup \mathbb{N},\ \nu(a) < x\})$. Clearly $\sigma(0) = 0$ and $\sigma(1) = 1$ (since $\beta$ is surjective and $D_0$ is dense in $[0, 1]$). For every $a \in \mathbb{N} \sqcup \mathbb{N}$, order-preservation gives $\sigma(\nu(a)) \le e_0(\beta(a))$, and for every $c \in [0, e_0(\beta(a)))$ picking $j$ with $c < e_0(j) < e_0(\beta(a))$ gives $\nu(\beta^{-1}(j)) < \nu(a)$ and hence $c < \sigma(\nu(a))$, proving $\sigma(\nu(a)) = e_0(\beta(a))$ (\leandecl{sigmaMap\_\allowbreak dyadVal}). If $0 \le x < y \le 1$, choosing $j_1, j_2$ with $x < e_0(j_1) < e_0(j_2) < y$ yields $\sigma(x) \le e_0(\alpha(j_1)) < e_0(\alpha(j_2)) \le \sigma(y)$, so $\sigma$ is strictly increasing on $[0, 1]$. For continuity at $x \in [0, 1]$ given $\varepsilon > 0$, if $x > 0$ choose $e_0(j) \in (\max(0, \sigma(x) - \varepsilon), \sigma(x))$ and set $\delta_1 := x - \nu(\beta^{-1}(j)) > 0$, and if $x < 1$ choose $e_0(j') \in (\sigma(x), \min(1, \sigma(x) + \varepsilon))$ and set $\delta_2 := \nu(\beta^{-1}(j')) - x > 0$; strict monotonicity keeps $\sigma(y)$ within $\varepsilon$ of $\sigma(x)$ for all $y \in [0, 1]$ with $|y - x| < \min(\delta_1, \delta_2)$. Finally, the intermediate value theorem gives $\sigma((0, 1]) = (0, 1]$.
+\end{proof}
+
+\section{The Self-Absorbing Dyadic Dendrite}
+
+We construct a concrete metric realization $(T, o, d_T)$ of the countably-branched Wa\.zewski dendrite \cite{Wazewski1923} grafted along $D_0$, designed so that its metric, compactness, local connectedness, covering numbers, and Cantor self-embedding all follow from elementary self-similarity.
+
+\subsection{Carrier, recursive tree metric, and similarity embeddings}
+
+Let $\mathbb{N}^*$ denote the set of finite words $w = [j_0, \ldots, j_{r-1}]$ over $\mathbb{N}$. Define the branch contraction factor $\beta_j := 4^{-(j+1)}$ (\leandecl{branchFactor}), the word weight $\mathrm{wt}(w) := \sum_{s=0}^{r-1} (j_s + 1)$ (\leandecl{wordWeight}), and the word scale (\leandecl{wordScale})
+
+\[
+  \lambda(w) := \prod_{s=0}^{r-1} \beta_{j_s} = 4^{-\mathrm{wt}(w)} \le 4^{-|w|}.
+\]
+\begin{definition}[{The dyadic dendrite $T$}]
+The set $T$ is the disjoint union of three types of points:
+\begin{itemize}[leftmargin=1.8em]
+\item the \emph{root} $o$ (\leandecl{TreePt.\allowbreak root});
+\item \emph{finite-address edge points} $\mathrm{edge}(w, t)$ with $w \in \mathbb{N}^*$ and $t \in (0, 1]$ (\leandecl{TreePt.\allowbreak edge});
+\item \emph{infinite-address leaves} $\mathrm{leaf}(f)$ with $f : \mathbb{N} \to \mathbb{N}$ (\leandecl{TreePt.\allowbreak leaf}).
+\end{itemize}
+\end{definition}
+
+For each $j \in \mathbb{N}$, define the $j$-th \emph{child similarity} $\tau_j : T \to T$ (\leandecl{childShift}) by setting $\tau_j(o) := \mathrm{edge}([], e_0(j))$, $\tau_j(\mathrm{edge}(w, t)) := \mathrm{edge}(j :: w, t)$, and $\tau_j(\mathrm{leaf}(f)) := \mathrm{leaf}(j :: f)$. Every $p \in T$ off the root edge $\{o\} \cup \{\mathrm{edge}([], t) : t \in (0, 1]\}$ has a unique representation $p = \tau_j(q)$ with $j \in \mathbb{N}$ and $q \in T \setminus \{o\}$ (\leandecl{unchild}). Define the \emph{root distance} $\varrho : T \to [0, \infty)$ by $\varrho(o) := 0$,
+
+\[
+  \varrho(\mathrm{edge}([], t)) := t, \qquad \varrho(\mathrm{edge}(j :: w, t)) := e_0(j) + \beta_j \varrho(\mathrm{edge}(w, t)),
+\]
+\[
+  \varrho(\mathrm{leaf}(f)) := \sum_{n=0}^\infty \lambda([f(0), \ldots, f(n-1)])\,e_0(f(n)),
+\]
+where the series converges absolutely since each $n$-th term is bounded by $4^{-n}$ (\leandecl{leafTerm\_\allowbreak summable}) and satisfies $\varrho(\mathrm{leaf}(f)) = e_0(f(0)) + \beta_{f(0)} \varrho(\mathrm{leaf}(f \circ S))$ with $S(k) = k + 1$ (\leandecl{leafRootDist\_\allowbreak unfold}). In all cases $0 \le \varrho(p) \le \sum_{n=0}^\infty 4^{-n} = 4 / 3$ (\leandecl{rootDist\_\allowbreak le}), $\varrho(p) > 0$ for $p \ne o$ (\leandecl{rootDist\_\allowbreak pos\_\allowbreak of\_\allowbreak ne\_\allowbreak root}), and $\varrho(p) = \mathrm{pr}(p) + \mathrm{hv}(p)$ (\leandecl{rootDist\_\allowbreak eq\_\allowbreak proj\_\allowbreak add\_\allowbreak ht}), where $\mathrm{pr}(p) \in [0, 1]$ (\leandecl{rootProj}) and $\mathrm{hv}(p) \ge 0$ (\leandecl{rootHt}) equal $(0, 0)$ for $p = o$, $(t, 0)$ for $p = \mathrm{edge}([], t)$, and $(e_0(j), \beta_j \varrho(q))$ for $p = \tau_j(q)$ ($q \ne o$).
+
+For $p_1, p_2 \in T$, define $d_T(p_1, p_2)$ recursively on the length of their longest common strict child-prefix (\leandecl{pairDepth}, which is finite whenever $p_1 \ne p_2$): $d_T(p, p) := 0$, and for $p_1 \ne p_2$,
+
+\[
+  d_T(p_1, p_2) := \begin{cases} \beta_j\, d_T(q_1, q_2) & \text{if } p_1 = \tau_j(q_1),\ p_2 = \tau_j(q_2)\ (q_1, q_2 \in T \setminus \{o\}), \\ \mathrm{hv}(p_1) + |\mathrm{pr}(p_1) - \mathrm{pr}(p_2)| + \mathrm{hv}(p_2) & \text{otherwise.} \end{cases}
+\]
+For any word $w \in \mathbb{N}^*$, define the iterated subtree embedding $\tau_w : T \to T$ (\leandecl{subEmb}) by $\tau_{[]} := \mathrm{id}_T$ and $\tau_{j :: w} := \tau_j \circ \tau_w$, and define the root-arc map $\mathrm{arc} : [0, 1] \to T$ (\leandecl{rootArc}) by $\mathrm{arc}(0) := o$ and $\mathrm{arc}(t) := \mathrm{edge}([], t)$ for $t > 0$.
+
+\begin{proposition}[{Metric structure and exact self-similarity}]
+$(T, d_T)$ is a metric space of diameter at most $8 / 3$ satisfying $d_T(o, p) = \varrho(p)$ for all $p \in T$, $d_T(\mathrm{arc}(x), \mathrm{arc}(y)) = |x - y|$ for all $x, y \in [0, 1]$, and
+\[
+  d_T(\tau_w(q_1), \tau_w(q_2)) = \lambda(w)\,d_T(q_1, q_2) \qquad (w \in \mathbb{N}^*,\ q_1, q_2 \in T).
+\]
+\end{proposition}
+
+\begin{proof}
+Symmetry, nonnegativity, and definiteness follow directly by induction on \leandecl{pairDepth} (\leandecl{treeDist\_\allowbreak symm}, \leandecl{treeDist\_\allowbreak nonneg}, \leandecl{treeDist\_\allowbreak eq\_\allowbreak zero}), along with the two auxiliary estimates $d_T(p_1, p_2) \le \varrho(p_1) + \varrho(p_2)$ (\leandecl{treeDist\_\allowbreak le\_\allowbreak root\_\allowbreak sum}) and $\varrho(p_1) \le d_T(p_1, p_2) + \varrho(p_2)$ (\leandecl{treeDist\_\allowbreak root\_\allowbreak sub\_\allowbreak le}). The triangle inequality $d_T(p_1, p_3) \le d_T(p_1, p_2) + d_T(p_2, p_3)$ (\leandecl{treeDist\_\allowbreak triangle}) then holds by induction on $\mathrm{pairDepth}(p_1, p_3)$ via the same four-way tree-sum case distinction as in Theorem 3.2(1), using the two auxiliary estimates when exactly two of $p_1, p_2, p_3$ share a strict child $\tau_j$. Since $\varrho \le 4 / 3$, we have $d_T(p_1, p_2) \le 8 / 3$. Checking $q_1 = o$ and $q_2 = o$ separately gives $d_T(\tau_j(q_1), \tau_j(q_2)) = \beta_j d_T(q_1, q_2)$ (\leandecl{treeDist\_\allowbreak childShift}), and induction on $w$ gives $d_T(\tau_w(q_1), \tau_w(q_2)) = \lambda(w) d_T(q_1, q_2)$.
+\end{proof}
+
+\subsection{Connectedness of open balls, linear covering numbers, and compactness}
+
+\begin{proposition}[{Connectedness of all open balls}]
+Every open ball $B_{d_T}(c, r)$ ($c \in T$, $r > 0$) is connected. In particular, $T$ is connected and locally connected, and open root balls $\{p \in T : d_T(o, p) < r\}$ are connected for all $r > 0$.
+\end{proposition}
+
+\begin{proof}
+First, for $c = o$, every finite-address point $\mathrm{edge}(w, t) \in B_{d_T}(o, r)$ connects to $o$ inside $B_{d_T}(o, r)$ by concatenating the monotone rootward segments $\tau_{w' \mathbin{{+}\mspace{-3mu}{+}} [j]}(\mathrm{arc}([0, t]))$ from $\mathrm{edge}(w, t)$ to its parent $\mathrm{edge}(w', e_0(j))$, along which $\varrho$ decreases linearly. Thus the set $E$ of points in $B_{d_T}(o, r)$ connected to $o$ inside $B_{d_T}(o, r)$ is connected, contains $o$ and all finite-address points of $B_{d_T}(o, r)$, and is dense in $B_{d_T}(o, r)$ because each leaf $\mathrm{leaf}(f) \in B_{d_T}(o, r)$ is approximated by its truncations $q_n := \mathrm{edge}([f(0), \ldots, f(n-1)], e_0(f(n)))$, which satisfy $\varrho(q_n) \le \varrho(\mathrm{leaf}(f)) < r$ and $d_T(\mathrm{leaf}(f), q_n) \le (4 / 3) 4^{-n} \to 0$. Hence $B_{d_T}(o, r)$ is connected (\leandecl{tree\_\allowbreak rootBall\_\allowbreak connected}).
+
+Next, for any $c \in T$, the map $x \mapsto d_T(\tau_w(\mathrm{arc}(x)), c)$ is quasiconvex on $[0, 1]$, and every parent branch point $\tau_u(\tau_a(o))$ satisfies $d_T(\tau_u(\tau_a(o)), c) \le \max(d_T(o, c), d_T(\tau_u(\tau_a(q)), c))$ (\leandecl{tree\_\allowbreak exists\_\allowbreak root\_\allowbreak geodesic}). Combining this with the density of $D_0$-edge points in $T$ (\leandecl{tree\_\allowbreak exists\_\allowbreak edge\_\allowbreak near}) proves that $B_{d_T}(c, r)$ is connected whenever $o \in B_{d_T}(c, r)$ (\leandecl{tree\_\allowbreak ball\_\allowbreak connected\_\allowbreak of\_\allowbreak root\_\allowbreak mem}). For $c = \mathrm{edge}([], t)$, every point of $B_{d_T}(c, r)$ is either on the root edge (connected to $c$ by a root-edge interval) or of the form $\tau_j(q)$ with $\varrho(q) < (r - |e_0(j) - t|) / \beta_j =: r'$ (connected to $\tau_j(o) = \mathrm{edge}([], e_0(j))$ via the connected rescaled root ball $\tau_j(B_{d_T}(o, r')) \subseteq B_{d_T}(c, r)$ and thence to $c$), so $B_{d_T}(\mathrm{edge}([], t), r)$ is connected (\leandecl{tree\_\allowbreak ball\_\allowbreak edge\_\allowbreak nil\_\allowbreak connected}).
+
+Finally, for arbitrary $c \in T$ and $r > 0$, choose $N \in \mathbb{N}$ with $(4 / 3) 4^{-N} < r$ and induct on $N$. When $N = 0$, $d_T(o, c) \le 4 / 3 < r$, so $o \in B_{d_T}(c, r)$. At step $N + 1$, the root-edge cases $c = o$ and $c = \mathrm{edge}([], t)$ are already proved; if $c = \tau_j(q_c)$ with $q_c \ne o$, then $r' := r / \beta_j \ge 4 r > (4 / 3) 4^{-N}$, so $B_{d_T}(q_c, r')$ is connected by the induction hypothesis. If $\beta_j \varrho(q_c) \ge r$, then $B_{d_T}(c, r) = \tau_j(B_{d_T}(q_c, r'))$ is connected; if $\beta_j \varrho(q_c) < r$, then $B_{d_T}(c, r) = \tau_j(B_{d_T}(q_c, r')) \cup B_{d_T}(\mathrm{edge}([], e_0(j)), r - \beta_j \varrho(q_c))$ is the union of two connected sets meeting at $\mathrm{edge}([], e_0(j))$.
+\end{proof}
+
+\begin{theorem}[{Linear covering numbers and compactness of $T$}]
+For every $t \in (0, 1)$, there exists a finite subset $A \subseteq T$ with $|A| \le 8 / t$ such that $T = \bigcup_{a \in A} B_{d_T}(a, t)$. Moreover, $(T, d_T)$ is complete and compact.
+\end{theorem}
+
+\begin{proof}
+For each $s \in \mathbb{N}$, let $\mathcal{W}_s := \{w \in \mathbb{N}^* : \mathrm{wt}(w) \le s\}$ (\leandecl{heavyWords}). Writing every nonempty word as $j :: u$ gives the disjoint decomposition $\mathcal{W}_{s+1} = \{[]\} \sqcup \bigsqcup_{j=0}^s (j :: \mathcal{W}_{s-j})$. Strong induction on $s$ immediately yields both
+\[
+  |\mathcal{W}_s| \le 2^s, \qquad \sum_{w \in \mathcal{W}_s} \lambda(w) \le 2
+\]
+
+(\leandecl{heavyWords\_\allowbreak card\_\allowbreak le}, \leandecl{heavyWords\_\allowbreak scale\_\allowbreak sum\_\allowbreak le}) since we have $1 + \sum_{j=0}^s 2^{s-j} = 2^{s+1}$ and $1 + \sum_{j=0}^s 4^{-(j+1)} \cdot 2 < 1 + \frac{1}{2} \cdot \frac{4}{3} = \frac{5}{3} \le 2$.
+
+Given $t \in (0, 1)$, let $S \ge 1$ be the least natural number such that $4^{-S} < t / 4$. Minimality implies $4^{-(S-1)} \ge t / 4$, so $2^{S-1} \le 4^{S-1} \le 4 / t$. For each $w \in \mathcal{W}_{S-1}$, let $K_w := \lfloor 2 \lambda(w) / t \rfloor + 1 \ge 1$ (so $\lambda(w) / K_w < t / 2$ and $K_w \le 2 \lambda(w) / t + 1$), and set
+\[
+  A := \bigcup_{w \in \mathcal{W}_{S-1}} \left\{ \tau_w\left(\mathrm{arc}\left(\frac{i}{K_w}\right)\right) : 0 \le i < K_w \right\}.
+\]
+
+Then
+\[
+  |A| \le \sum_{w \in \mathcal{W}_{S-1}} K_w \le \frac{2}{t} \sum_{w \in \mathcal{W}_{S-1}} \lambda(w) + |\mathcal{W}_{S-1}| \le \frac{4}{t} + \frac{4}{t} = \frac{8}{t}.
+\]
+
+For any $w \in \mathcal{W}_{S-1}$ and $x \in [0, 1]$, taking $i := \min(K_w - 1, \lfloor x K_w \rfloor)$ gives $0 \le x - i / K_w \le 1 / K_w$, hence $d_T(\tau_w(\mathrm{arc}(x)), \tau_w(\mathrm{arc}(i / K_w))) \le \lambda(w) / K_w < t / 2$. This already covers $o$ and all $\mathrm{edge}(w, u)$ with $w \in \mathcal{W}_{S-1}$. Every remaining point (either $\mathrm{edge}(w, u)$ with $\mathrm{wt}(w) \ge S$ or $\mathrm{leaf}(f)$, noting $\mathrm{wt}([f(0), \ldots, f(S-1)]) \ge S$) decomposes as $p = \tau_{w_0 \mathbin{{+}\mspace{-3mu}{+}} [j]}(q)$ with $w_0 \in \mathcal{W}_{S-1}$ and $\mathrm{wt}(w_0 \mathbin{{+}\mspace{-3mu}{+}} [j]) \ge S$. Then $\lambda(w_0 \mathbin{{+}\mspace{-3mu}{+}} [j]) \le 4^{-S} < t / 4$, so $d_T(p, \tau_{w_0}(\mathrm{arc}(e_0(j)))) = \lambda(w_0 \mathbin{{+}\mspace{-3mu}{+}} [j])\,\varrho(q) \le (t / 4)(4 / 3) = t / 3 < t / 2$, and approximating $\tau_{w_0}(\mathrm{arc}(e_0(j)))$ within $t / 2$ in $A$ gives $d_T(p, a) < t$.
+
+Consequently $(T, d_T)$ is totally bounded (\leandecl{tree\_\allowbreak totallyBounded}). To establish completeness, let $(u_n)_{n \ge 0}$ be a Cauchy sequence in $T$. Say that $(u_n)$ is \emph{deep} at $(w, j)$ (\leandecl{TreeDeep}) if there exists $\delta > 0$ such that for infinitely many $n$, $u_n = \tau_w(\tau_j(q_n))$ with $\varrho(q_n) \ge \delta$. Because points outside the strict subtree $\tau_w(\tau_j(T \setminus \{o\}))$ lie at distance at least $\lambda(w) \beta_j \varrho(q)$ from $\tau_w(\tau_j(q))$ (\leandecl{subEmb\_\allowbreak child\_\allowbreak sep}), if $(u_n)$ is deep at $(w, j)$ then $u_n \in \tau_{w \mathbin{{+}\mspace{-3mu}{+}} [j]}(T)$ for all sufficiently large $n$ (\leandecl{treeDeep\_\allowbreak eventually}). Recursively tracing a sequence of deep child steps from $w_0 = []$ (\leandecl{cauchyTrace}): if deep children exist at every depth $k$, producing an infinite sequence $f : \mathbb{N} \to \mathbb{N}$, then for every $k$ eventually $u_n \in \tau_{[f(0), \ldots, f(k-1)]}(T)$, whence $d_T(u_n, \mathrm{leaf}(f)) \le (8 / 3) 4^{-k} \to 0$; if the trace terminates at a word $w$ having no deep child $j$, then writing $u_{n + N_0} = \tau_w(q_n)$ gives a Cauchy sequence $(q_n)$ with $\mathrm{hv}(q_n) \to 0$ (since $\beta_j \le 4^{-(J+1)}$ for $j \ge J$ and each $j < J$ is not deep) and $1$-Lipschitz projections $\mathrm{pr}(q_n) \to x \in [0, 1]$ (\leandecl{rootProj\_\allowbreak lipschitz}), so $q_n \to \mathrm{arc}(x)$ (\leandecl{cauchySeq\_\allowbreak tendsto\_\allowbreak of\_\allowbreak no\_\allowbreak deep}) and $u_n \to \tau_w(\mathrm{arc}(x))$. Total boundedness and completeness imply compactness of $T$.
+\end{proof}
+
+\subsection{The Cantor self-embedding of \texorpdfstring{$T$}{T}}
+
+Using the maps $\alpha : \mathbb{N} \to \mathbb{N}$ and $\sigma : [0, 1] \to [0, 1]$ of Proposition 4.2, define $\Psi_T : T \to T$ (\leandecl{treePsi}) by
+
+\[
+  \Psi_T(o) := o, \qquad \Psi_T(\mathrm{edge}(w, t)) := \mathrm{edge}(\alpha(w), \sigma(t)), \qquad \Psi_T(\mathrm{leaf}(f)) := \mathrm{leaf}(\alpha \circ f),
+\]
+where $\alpha([j_0, \ldots, j_{r-1}]) := [\alpha(j_0), \ldots, \alpha(j_{r-1})]$. Because $\sigma(e_0(j)) = e_0(\alpha(j))$, we have the intertwining identity $\Psi_T(\tau_j(q)) = \tau_{\alpha(j)}(\Psi_T(q))$ for all $j \in \mathbb{N}$ and $q \in T$ (\leandecl{treePsi\_\allowbreak childShift}).
+
+\begin{lemma}[{Injectivity and continuity of $\Psi_T$}]
+The map $\Psi_T : T \to T$ is injective and continuous.
+\end{lemma}
+
+\begin{proof}
+Injectivity is immediate from injectivity of $\alpha$ and strict monotonicity of $\sigma$ on $[0, 1]$. For continuity, note that although $\alpha(j)$ need not exceed $j$, injectivity of $\alpha$ implies that $\{j \in \mathbb{N} : \alpha(j) < M\}$ is finite for every $M$, so for every $\varepsilon > 0$ there exists $J \in \mathbb{N}$ such that $(4 / 3) \beta_{\alpha(j)} < \varepsilon$ for all $j \ge J$ (\leandecl{branchFactor\_\allowbreak injective\_\allowbreak null}).
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{At $o$ (\leandecl{treePsi\_\allowbreak continuousAt\_\allowbreak root}):} choose $\delta_1 > 0$ so that $\sigma([0, \delta_1)) \subseteq [0, \varepsilon / 2)$ and $J$ with $(4 / 3) \beta_{\alpha(j)} < \varepsilon / 2$ for $j \ge J$, and set $\delta := \min(\delta_1, \min_{j < J} e_0(j)) > 0$. If $\varrho(p) < \delta$, then either $p = \mathrm{edge}([], t)$ with $t < \delta_1$ (giving $\varrho(\Psi_T(p)) = \sigma(t) < \varepsilon / 2$) or $p = \tau_j(q)$ with $e_0(j) < \delta$ (forcing $j \ge J$ and $e_0(j) < \delta_1$, hence $\varrho(\Psi_T(p)) = \sigma(e_0(j)) + \beta_{\alpha(j)} \varrho(\Psi_T(q)) < \varepsilon / 2 + \varepsilon / 2 = \varepsilon$).
+\item \emph{At $\mathrm{edge}([], t)$ (\leandecl{treePsi\_\allowbreak continuousAt\_\allowbreak edge\_\allowbreak nil}):} pick $\delta_1 > 0$ so $|x - t| < \delta_1 \implies |\sigma(x) - \sigma(t)| < \varepsilon / 2$, pick $J$ so $(4 / 3) \beta_{\alpha(j)} < \varepsilon / 2$ for $j \ge J$, and by continuity at $o$ choose for each $j < J$ a radius $\delta_j > 0$ so $\varrho(q) < \delta_j \implies \beta_{\alpha(j)} \varrho(\Psi_T(q)) < \varepsilon$. Setting $\delta$ to be the minimum of $t$, $\delta_1$, $|e_0(j) - t|$ (over $j < J$ with $e_0(j) \ne t$), and $\beta_j \delta_j$ (if $j < J$ satisfies $e_0(j) = t$) forces $d_T(\Psi_T(p), \Psi_T(\mathrm{edge}([], t))) < \varepsilon$ whenever $d_T(p, \mathrm{edge}([], t)) < \delta$.
+\item \emph{At $\mathrm{edge}(w, t)$ and $\mathrm{leaf}(f)$:} continuity at $\mathrm{edge}(j :: w, t) = \tau_j(\mathrm{edge}(w, t))$ follows inductively from small-ball isolation of strict child $j$ and $\Psi_T \circ \tau_j = \tau_{\alpha(j)} \circ \Psi_T$; continuity at $\mathrm{leaf}(f)$ holds because given $(8 / 3) 4^{-k} < \varepsilon$, a sufficiently small neighborhood of $\mathrm{leaf}(f)$ is contained in $\tau_{[f(0), \ldots, f(k-1)]}(T)$, and its $\Psi_T$-image lies inside $\tau_{[\alpha(f(0)), \ldots, \alpha(f(k-1))]}(T)$ of diameter at most $(8 / 3) 4^{-k} < \varepsilon$. \qedhere
+\end{itemize}
+\end{proof}
+
+\section{Alternating Null Bouquets and Proof of the Main Theorem}
+
+\subsection{Definition of \texorpdfstring{$Y$, $X$, and $Y^+$}{Y, X, and Y+}}
+
+For any metric space $(F, \rho)$ and constant $c > 0$, the rescaled metric $c \rho$ (\leandecl{scaledMetric}) induces the identical topology on $F$. When $F = T$ and $0 < c \le 1$, Theorem 5.4 yields $N(T, c d_T, t) \le 16 / t$ for all $t \in (0, 1)$ (\leandecl{scaled\_\allowbreak tree\_\allowbreak cover}): if $t < c$, apply Theorem 5.4 at $t / c \in (0, 1)$ to obtain $|A| \le 8 c / t \le 8 / t$; if $t \ge c$, apply Theorem 5.4 at $1 / 2$ to obtain $|A| \le 16 < 16 / t$. Likewise, $[0, 1]$ has $N([0, 1], |\cdot|, s) \le 2 / s$ for $s \in (0, 1)$ (\leandecl{unitI\_\allowbreak cover\_\allowbreak bound}) and hence $N([0, 1], c |\cdot|, t) \le 4 / t$ for $0 < c \le 1$ and $t \in (0, 1)$ (\leandecl{scaled\_\allowbreak unitI\_\allowbreak cover}).
+
+Fix explicit triangular-number bijections $\pi_2 : \mathbb{N}^2 \to \mathbb{N}$ (\leandecl{pairEquiv}), $\pi_* : \mathbb{N}^* \to \mathbb{N}$ (\leandecl{listEquiv}), and $\pi_3 : \mathbb{N} \times \mathbb{N}^* \times \mathbb{N} \to \mathbb{N}$ (\leandecl{stickEquiv}). Define a dense sequence $z : \mathbb{N} \to [0, 1]^2$ (\leandecl{denseSquare}) by $z_k := (e_0(a), e_0(b))$ where $\pi_2(a, b) = k$ (\leandecl{denseSquare\_\allowbreak near}). Write $\mu_m := 4^{-1} 2^{-m}$ (\leandecl{treeScale}) and $\nu_m := 2^{-m}$ (\leandecl{stickScale}), noting that $\mathrm{diam}_{\mu_m d_T}(T) \le \frac{2}{3} 2^{-m} \le 2^{-m} \to 0$ (\leandecl{tree\_\allowbreak nullFiber\_\allowbreak diam}).
+
+\begin{definition}[{The three Peano continua $Y$, $X$, and $Y^+$}]
+\leavevmode
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $Y := \mathcal{B}(\mathcal{D}_Y)$ (\leandecl{dataY}) is the null bouquet over $[0, 1]^2$ with fibers $(T, o, \mu_k d_T)$ attached at $z_k \in [0, 1]^2$ ($k \in \mathbb{N}$), with inclusions $\iota_Y : [0, 1]^2 \to Y$ and $\kappa^Y_k : T \to Y$.
+\item $X := \mathcal{B}(\mathcal{D}_X)$ (\leandecl{dataX}) is the null bouquet over $Y$ with fibers $([0, 1], 0, \nu_m |\cdot|)$ attached at $\kappa^Y_k(\mathrm{edge}(w, e_1(l))) \in Y$ where $\pi_3(k, w, l) = m$ (\leandecl{stickAttach}), with inclusions $\iota_X : Y \to X$ and $\kappa^X_m : [0, 1] \to X$.
+\item $Y^+ := \mathcal{B}(\mathcal{D}_{Y^+})$ (\leandecl{dataYP}) is the null bouquet over $X$ with fibers $(T, o, \mu_r d_T)$ attached at $\kappa^X_m(e_0(j)) \in X$ where $\pi_2(m, j) = r$ (\leandecl{innerAttach}), with inclusions $\iota_{Y^+} : X \to Y^+$ and $\kappa^{Y^+}_r : T \to Y^+$.
+\end{enumerate}
+\end{definition}
+
+By Propositions 5.2 and 5.3, Theorem 5.4, and three applications of Theorem 3.2, each of $Y$, $X$, and $Y^+$ is a compact, connected, locally connected metrizable space (a Peano continuum).
+
+\subsection{The Cantor absorption homeomorphism \texorpdfstring{$Y^+ \cong Y$}{Y+ = Y}}
+
+\begin{theorem}[{Absorption homeomorphism}]
+Define $\Psi : Y^+ \to Y$ across the four disjoint strata of $Y^+$ by:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item on the base square $[0, 1]^2$: $\Psi(\iota_{Y^+}(\iota_X(\iota_Y(z)))) := \iota_Y(z)$;
+\item on the $k$-th outer tree ($p \in T \setminus \{o\}$): $\Psi(\iota_{Y^+}(\iota_X(\kappa^Y_k(p)))) := \kappa^Y_k(\Psi_T(p))$;
+\item on the $m$-th free arc with $\pi_3(k, w, l) = m$ ($x \in (0, 1]$): $\Psi(\iota_{Y^+}(\kappa^X_m(x))) := \kappa^Y_k(\mathrm{edge}(\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l)], x))$;
+\item on the $r$-th inner tree with $\pi_2(m, j) = r$ and $\pi_3(k, w, l) = m$ ($p \in T \setminus \{o\}$): $\Psi(\kappa^{Y^+}_r(p)) := \kappa^Y_k(\tau_{\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l), j]}(p))$.
+\end{enumerate}
+\end{theorem}
+
+\emph{Then $\Psi : Y^+ \to Y$ is a homeomorphism.}
+
+\begin{proof}
+First observe that the boundary formulas agree at all attachment points (\leandecl{absorbY\_\allowbreak bFiber}, \leandecl{absorbX\_\allowbreak bFiber}, \leandecl{absorbYP\_\allowbreak bFiber}):
+\begin{itemize}[leftmargin=1.8em]
+\item at $p = o$ in stratum (2), $\Psi_T(o) = o$ and $\kappa^Y_k(o) = \iota_Y(z_k)$;
+\item at $x = 0$ in stratum (3), $\tau_{\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l)]}(\mathrm{arc}(0)) = \mathrm{edge}(\alpha(w), e_0(\gamma(l))) = \mathrm{edge}(\alpha(w), \sigma(e_1(l))) = \Psi_T(\mathrm{edge}(w, e_1(l)))$, matching stratum (2);
+\item at $p = o$ in stratum (4), $\tau_{\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l), j]}(o) = \mathrm{edge}(\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l)], e_0(j))$, matching stratum (3) at $x = e_0(j)$.
+\end{itemize}
+
+\emph{Bijectivity.} Stratum (1) maps bijectively onto $\iota_Y([0, 1]^2)$, while strata (2), (3), and (4) map into the non-root points of the $k$-th fiber $\kappa^Y_k(T \setminus \{o\})$. Fix $k \in \mathbb{N}$ and partition $T \setminus \{o\}$ using $\mathbb{N} = \alpha(\mathbb{N}) \sqcup \gamma(\mathbb{N})$ (\leandecl{word\_\allowbreak alpha\_\allowbreak gamma\_\allowbreak split}):
+\begin{itemize}[leftmargin=1.8em]
+\item A finite-address point $\mathrm{edge}(u, t)$ ($t \in (0, 1]$) either has all letters of $u$ in $\alpha(\mathbb{N})$, so $u = \alpha(w)$ for a unique $w \in \mathbb{N}^*$ and $t = \sigma(s)$ for a unique $s \in (0, 1]$ by Proposition 4.2(2) --- hit uniquely by stratum (2) at $\mathrm{edge}(w, s)$ --- or has a unique first letter in $\gamma(\mathbb{N})$, writing $u = \alpha(w) \mathbin{{+}\mspace{-3mu}{+}} (\gamma(l) :: v)$ for unique $(w, l, v)$ (\leandecl{alpha\_\allowbreak ne\_\allowbreak alpha\_\allowbreak gamma}, \leandecl{alpha\_\allowbreak gamma\_\allowbreak unique}). When $v = []$, it is hit uniquely by stratum (3) at $m = \pi_3(k, w, l)$ and $x = t \in (0, 1]$; when $v = j :: v'$, it is hit uniquely by stratum (4) at $r = \pi_2(\pi_3(k, w, l), j)$ and $p = \mathrm{edge}(v', t)$.
+\item An infinite-address leaf $\mathrm{leaf}(g)$ either has $g(n) \in \alpha(\mathbb{N})$ for all $n$, so $g = \alpha \circ f$ for a unique $f : \mathbb{N} \to \mathbb{N}$ --- hit uniquely by stratum (2) at $\mathrm{leaf}(f)$ --- or has a unique least index $n$ with $g(n) = \gamma(l) \in \gamma(\mathbb{N})$, writing $[g(0), \ldots, g(n-1)] = \alpha(w)$, $j := g(n + 1)$, and $h(i) := g(n + 2 + i)$ (\leandecl{alpha\_\allowbreak seq\_\allowbreak ne\_\allowbreak prepend}, \leandecl{prepend\_\allowbreak gamma\_\allowbreak unique}) --- hit uniquely by stratum (4) at $r = \pi_2(\pi_3(k, w, l), j)$ and $p = \mathrm{leaf}(h)$.
+\end{itemize}
+
+\emph{Continuity.} We apply Lemma 3.3 three times in succession. First, $\Psi_Y := \Psi \circ \iota_{Y^+} \circ \iota_X : Y \to Y$ equals $\iota_Y$ on $[0, 1]^2$, equals $\kappa^Y_k \circ \Psi_T$ on the $k$-th fiber (continuous by Lemma 5.5), and has oscillation on the $k$-th fiber bounded by $\mathrm{diam}_{\mu_k d_T}(T) \le 2^{-k} \to 0$. Next, note that for every $c > 0$, the set $\{w \in \mathbb{N}^* : \lambda(\alpha(w)) \ge c\}$ is finite (\leandecl{finite\_\allowbreak alpha\_\allowbreak words}): choosing $S$ with $4^{-S} < c$, any such $w$ satisfies $\mathrm{wt}(\alpha(w)) < S$, hence $|w| < S$ and every letter $a$ of $w$ satisfies $\alpha(a) < S$, leaving only finitely many choices since $\alpha$ is injective. Consequently, for every $c > 0$, the set
+\[
+  \mathcal{M}_c := \bigl\{ m = \pi_3(k, w, l) \in \mathbb{N} : \mu_k\,\lambda(\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l)]) \ge c \bigr\}
+\]
+
+is finite (\leandecl{finite\_\allowbreak sticks\_\allowbreak above}), since $\mu_k \lambda(\alpha(w)) \beta_{\gamma(l)} \ge c$ bounds $k$, forces $\lambda(\alpha(w)) \ge c$, and bounds $\gamma(l)$ (leaving finitely many $l$ by injectivity of $\gamma$). Thus $\Psi_X := \Psi \circ \iota_{Y^+} : X \to Y$ is continuous by Lemma 3.3: its fiber restriction $\kappa^Y_k \circ \tau_{\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l)]} \circ \mathrm{arc}$ is continuous and stays within $\mu_k \lambda(\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l)]) \to 0$ of its attachment image. Finally, for every $c > 0$, the set
+\[
+  \mathcal{R}_c := \bigl\{ r = \pi_2(\pi_3(k, w, l), j) \in \mathbb{N} : \mu_k\,\lambda(\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l), j]) \ge c \bigr\}
+\]
+
+is finite (since $m \in \mathcal{M}_c$ and $\beta_j \ge c$), and the $r$-th fiber restriction $\kappa^Y_k \circ \tau_{\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l), j]}$ is continuous and stays within $\frac{8}{3} \mu_k \lambda(\alpha(w) \mathbin{{+}\mspace{-3mu}{+}} [\gamma(l), j]) \to 0$ of its attachment image. Thus $\Psi$ is continuous by Lemma 3.3. Since $Y^+$ is compact and $Y$ is Hausdorff (being metric), $\Psi$ is a homeomorphism.
+\end{proof}
+
+\subsection{Bidirectional metric extension and open-set separation}
+
+\begin{corollary}[{Bidirectional covering-energy-preserving extensions}]
+The Peano continua $X$ and $Y$ satisfy properties (1) and (2) of Theorem 1.3.
+\end{corollary}
+
+\begin{proof}
+Both $\iota_Y : [0, 1]^2 \to Y$ and $\iota_X \circ \iota_Y : [0, 1]^2 \to X$ are continuous and injective, so Proposition 2.3 yields $L(d, \mathrm{id}) = \infty$ for every compatible metric $d$ on $Y$ (\leandecl{spaceY\_\allowbreak L\_\allowbreak id\_\allowbreak top}) and for every compatible metric $d$ on $X$ (\leandecl{spaceX\_\allowbreak L\_\allowbreak id\_\allowbreak top}).
+\begin{itemize}[leftmargin=1.8em]
+\item Given a compatible metric $d$ on $Y$, set $d' := d_{\mathcal{D}_X}$ on $X = \mathcal{B}(\mathcal{D}_X)$. By Theorems 3.2 and 3.4, $d'$ is a compatible metric on $X$, $f := \iota_X$ and $r := \pi_{\mathcal{D}_X}$ are continuous with $r \circ f = \mathrm{id}_Y$, $f$ is isometric, $r$ is $1$-Lipschitz, and $L(d, h) = L(d', h)$ for every $h : \mathbb{R} \to \mathbb{R}$.
+\item Given a compatible metric $d$ on $X$, first form the compatible metric $d_+ := d_{\mathcal{D}_{Y^+}}$ on $Y^+ = \mathcal{B}(\mathcal{D}_{Y^+})$, which satisfies $L(d_+, h) = L(d, h)$ for every $h : \mathbb{R} \to \mathbb{R}$ by Theorem 3.4, and pull $d_+$ back along $\Psi : Y^+ \to Y$ (Theorem~6.2) by setting $d'(y_1, y_2) := d_+(\Psi^{-1}(y_1), \Psi^{-1}(y_2))$. By Lemma 2.1, $d'$ is a compatible metric on $Y$ with $L(d', h) = L(d_+, h) = L(d, h)$ for every $h : \mathbb{R} \to \mathbb{R}$, and $f := \Psi \circ \iota_{Y^+} : X \to Y$ and $r := \pi_{\mathcal{D}_{Y^+}} \circ \Psi^{-1} : Y \to X$ are continuous with $r \circ f = \mathrm{id}_X$, $f$ isometric, and $r$ $1$-Lipschitz. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proposition}[{No homeomorphic nonempty open subsets}]
+There do not exist nonempty open subsets $U \subseteq X$ and $V \subseteq Y$ such that $U$ is homeomorphic to $V$.
+\end{proposition}
+
+\begin{proof}
+We establish three elementary topological facts.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Every nonempty open set $U \subseteq X$ contains a nonempty open set $U_0 \subseteq U$ admitting a continuous injective map $\vartheta : U_0 \to \mathbb{R}$ (\leandecl{spaceX\_\allowbreak open\_\allowbreak has\_\allowbreak arc}).} Fix $x_0 \in U$ and $r_0 > 0$ with $B_X(x_0, r_0) \subseteq U$. If $x_0 = \kappa^X_m(u)$ with $u \in (0, 1]$, shifting slightly inward yields $s \in (0, 1)$ with $\kappa^X_m(s) \in U$. If $x_0 = \iota_X(y)$, note that the stick attachment points $\{\kappa^Y_k(\mathrm{edge}(w, e_1(l)))\}$ are dense in $Y$: for $y = \kappa^Y_k(p)$ this follows from density of $D_1$-edge points in $T$ (\leandecl{tree\_\allowbreak exists\_\allowbreak dyad1\_\allowbreak edge\_\allowbreak near}), and for $y = \iota_Y(z)$ we pick $z_k$ within $r_0 / 4$ of $z$ and $e_1(l) < \min(1, r_0 / (4 \mu_k))$ on the root edge of fiber $k$. Picking an attachment point $b_m$ within $r_0 / 2$ of $y$ and setting $s := \min(1 / 2, r_0 / (4 \nu_m)) \in (0, 1)$ gives $\kappa^X_m(s) \in B_X(x_0, r_0) \subseteq U$. Now choose $r > 0$ with $B_X(\kappa^X_m(s), r) \subseteq U$, set $\delta := \min(s / 2, (1 - s) / 2, r / (2 \nu_m)) > 0$, and let $U_0 := B_X(\kappa^X_m(s), \nu_m \delta) \subseteq U$. Because $\delta < s$, every point of $U_0$ has the form $\kappa^X_m(v)$ with $v \in (0, 1]$, so the continuous map $\vartheta(x) := \nu_m^{-1}\,\mathrm{ht}_{\mathcal{D}_X}(x)$ sends $\kappa^X_m(v) \mapsto v$ and is injective on $U_0$.
+\item \emph{Every nonempty open set $V_0 \subseteq Y$ contains a topological triod (\leandecl{spaceY\_\allowbreak open\_\allowbreak has\_\allowbreak triod}).} By density of $(z_k)$ in $[0, 1]^2$ and density of $D_0$-edge points in $T$, $V_0$ contains a branch point $q := \kappa^Y_k(\mathrm{edge}(w, e_0(j)))$, together with an open ball $B_Y(q, r) \subseteq V_0$ ($r > 0$). Choose $\delta := \min(e_0(j) / 2, (1 - e_0(j)) / 2, r / (2 \mu_k \lambda(w))) > 0$ and define three continuous arms $\gamma_0, \gamma_1, \gamma_2 : [0, 1] \to V_0$ by
+\[
+  \gamma_0(s) := \kappa^Y_k(\mathrm{edge}(w, e_0(j) - \delta s)), \qquad \gamma_1(s) := \kappa^Y_k(\mathrm{edge}(w, e_0(j) + \delta s)),
+\]
+and $\gamma_2(s) := \kappa^Y_k(\tau_{w \mathbin{{+}\mspace{-3mu}{+}} [j]}(\mathrm{arc}(\delta s)))$ (so $\gamma_2(0) = q$ and $\gamma_2(s) = \kappa^Y_k(\mathrm{edge}(w \mathbin{{+}\mspace{-3mu}{+}} [j], \delta s))$ for $s > 0$). All three take values in $B_Y(q, r) \subseteq V_0$ (using $\lambda(w \mathbin{{+}\mspace{-3mu}{+}} [j]) \le \lambda(w)$), satisfy $\gamma_0(0) = \gamma_1(0) = \gamma_2(0) = q$, are individually injective, and have pairwise disjoint images on $(0, 1]$ (as $e_0(j) - \delta s < e_0(j) < e_0(j) + \delta t$ and $|w \mathbin{{+}\mspace{-3mu}{+}} [j]| = |w| + 1 \ne |w|$).
+\item \emph{No topological triod embeds in $\mathbb{R}$ (\leandecl{no\_\allowbreak real\_\allowbreak triod}, \cite{Moore1928}).} Suppose for contradiction that $\varphi : U \to V$ is a homeomorphism between nonempty open sets $U \subseteq X$ and $V \subseteq Y$. Choose $(U_0, \vartheta)$ by (1); then $V_0 := \varphi(U_0)$ is open and nonempty in $Y$, so choose a triod $(\gamma_0, \gamma_1, \gamma_2)$ in $V_0$ by (2), and put $g_i := \vartheta \circ \varphi^{-1} \circ \gamma_i : [0, 1] \to \mathbb{R}$ for $i \in \{0, 1, 2\}$. Each $g_i$ is continuous, $g_0(0) = g_1(0) = g_2(0) =: c$, and $g_i(s) \ne g_j(t)$ whenever $(i, s) \ne (j, t)$ and $(s, t) \ne (0, 0)$. In particular $g_i(1) \ne c$ for each $i \in \{0, 1, 2\}$. By the pigeonhole principle, two distinct indices $i \ne j$ satisfy either $g_i(1) > c$ and $g_j(1) > c$, or $g_i(1) < c$ and $g_j(1) < c$. In the first case set $y := \min(g_i(1), g_j(1)) > c$; by the intermediate value theorem there exist $s, t \in [0, 1]$ with $g_i(s) = y = g_j(t)$, and $y \ne c$ forces $s > 0$, contradicting $g_i(s) \ne g_j(t)$. The second case is identical upon negating $g_i$ and $g_j$ with $y := \max(g_i(1), g_j(1)) < c$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{proof}[Proof of Theorem 1.3]
+Combine Theorem 3.2 (applied to Definition 6.1), Corollary 6.3, and Proposition 6.4.
+\end{proof}
+
+
+\section{Formal verification in Lean 4}
+
+The complete proof of Theorem~1.3 (exported as
+\leandecl{Mathoverflow144221.\allowbreak exists\_\allowbreak peano\_\allowbreak spaces\_\allowbreak same\_\allowbreak coveringEnergy\_\allowbreak no\_\allowbreak homeomorphic\_\allowbreak opens})
+and the negative resolution of MathOverflow question~144221~\cite{VanName2013}
+(exported as \leandecl{Mathoverflow144221.\allowbreak mathoverflow\_\allowbreak 144221}) are
+formalized from first principles in Lean~4 over Mathlib in the single module
+\texttt{Mathoverflow144221.lean} (6,791 lines, namespace
+\leandecl{Mathoverflow144221}), depending on only three selective Mathlib modules
+(\leandecl{Mathlib.\allowbreak Analysis.\allowbreak SpecificLimits.\allowbreak Basic},
+\leandecl{Mathlib.\allowbreak Topology.\allowbreak Connected.\allowbreak LocallyConnected},
+and \leandecl{Mathlib.\allowbreak Topology.\allowbreak Metrizable.\allowbreak Basic}). No custom axioms, incomplete
+proofs, computational reflection tactics, or elevated heartbeat limits are
+used; both exported theorems depend solely on the three standard foundational
+axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+Table~\ref{tab:lean} maps the definitions and theorems of Sections~1--6 to
+the corresponding declarations and line numbers in that file.
+
+\begin{table}[ht]
+\centering
+\caption{Principal declarations in \texttt{Mathoverflow144221.lean}.}
+\label{tab:lean}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+\toprule
+Mathematical result & Declaration and line in \texttt{Mathoverflow144221.lean} \\
+\midrule
+Covering energy (Def.~1.1) &
+  \leandecl{IsMetric} (L64), \leandecl{InducesTopology} (L71),
+  \leandecl{coveringEnergy} (L75), \leandecl{L} (L84) \\
+Nonexpansive pushforward (Lem.~2.1) &
+  \leandecl{L\_\allowbreak le\_\allowbreak of\_\allowbreak surj\_\allowbreak nonexpansive} (L229),
+  \leandecl{L\_\allowbreak comap\_\allowbreak equiv} (L260) \\
+Connected ball chaining (Lem.~2.2) &
+  \leandecl{preconnected\_\allowbreak ball\_\allowbreak chain\_\allowbreak le} (L278) \\
+Square lower bound (Prop.~2.3) &
+  \leandecl{L\_\allowbreak id\_\allowbreak eq\_\allowbreak top\_\allowbreak of\_\allowbreak square\_\allowbreak embedding} (L401) \\
+Null-bouquet metric (Def.~3.1) &
+  \leandecl{NullFiberData} (L549), \leandecl{Bouquet} (L565),
+  \leandecl{bDist} (L598) \\
+Null-bouquet topology (Thm.~3.2) &
+  \leandecl{bDist\_\allowbreak isMetric} (L715),
+  \leandecl{bDist\_\allowbreak inducesTopology} (L827),
+  \leandecl{bouquetCompactSpace} (L993),
+  \leandecl{bouquetConnectedSpace} (L1102),
+  \leandecl{bouquetLocallyConnectedSpace} (L1128) \\
+Bouquet continuity (Lem.~3.3) &
+  \leandecl{bouquet\_\allowbreak continuous} (L1239) \\
+Covering-energy invariance (Thm.~3.4) &
+  \leandecl{bouquet\_\allowbreak L\_\allowbreak eq} (L1405) \\
+Disjoint dense dyadics (Lem.~4.1) &
+  \leandecl{dyad0\_\allowbreak ne\_\allowbreak dyad1} (L1805), \leandecl{dyad0\_\allowbreak dense} (L1819),
+  \leandecl{dyad1\_\allowbreak dense} (L1861) \\
+Back-and-forth map (Prop.~4.2) &
+  \leandecl{dyadEquiv} (L2149), \leandecl{dyadEquiv\_\allowbreak lt\_\allowbreak iff} (L2170),
+  \leandecl{sigmaMap\_\allowbreak strictMonoOn} (L2252),
+  \leandecl{sigmaMap\_\allowbreak continuousOn} (L2281) \\
+Dyadic dendrite (Def.~5.1, Prop.~5.2) &
+  \leandecl{TreePt} (L2361), \leandecl{treeDist} (L2738),
+  \leandecl{treeMetricSpace} (L3012), \leandecl{treeDist\_\allowbreak subEmb} (L3046) \\
+Connected open balls (Prop.~5.3) &
+  \leandecl{tree\_\allowbreak rootBall\_\allowbreak connected} (L3138),
+  \leandecl{tree\_\allowbreak openBall\_\allowbreak connected} (L3800),
+  \leandecl{treeLocallyConnectedSpace} (L3922) \\
+Entropy and compactness (Thm.~5.4) &
+  \leandecl{tree\_\allowbreak cover\_\allowbreak bound} (L4036),
+  \leandecl{treeCompleteSpace} (L4447),
+  \leandecl{treeCompactSpace} (L4576) \\
+Cantor self-embedding (Lem.~5.5) &
+  \leandecl{treePsi\_\allowbreak injective} (L4606),
+  \leandecl{treePsi\_\allowbreak continuous} (L4831) \\
+Absorption map (Def.~6.1, Thm.~6.2) &
+  \leandecl{SpaceY} (L5282), \leandecl{SpaceX} (L5316),
+  \leandecl{SpaceYPlus} (L5337), \leandecl{absorbHomeo} (L6075) \\
+Metric extensions (Cor.~6.3) &
+  \leandecl{spaceY\_\allowbreak metric\_\allowbreak extends\_\allowbreak to\_\allowbreak spaceX} (L6092),
+  \leandecl{spaceX\_\allowbreak metric\_\allowbreak extends\_\allowbreak to\_\allowbreak spaceY} (L6105) \\
+Open-set separation (Prop.~6.4) &
+  \leandecl{no\_\allowbreak real\_\allowbreak triod} (L6134),
+  \leandecl{spaceY\_\allowbreak open\_\allowbreak has\_\allowbreak triod} (L6224),
+  \leandecl{spaceX\_\allowbreak open\_\allowbreak has\_\allowbreak arc} (L6507),
+  \leandecl{spaceX\_\allowbreak spaceY\_\allowbreak no\_\allowbreak homeomorphic\_\allowbreak opens} (L6670) \\
+Main theorem (Thm.~1.3) &
+  \leandecl{exists\_\allowbreak peano\_\allowbreak spaces\_\allowbreak same\_\allowbreak coveringEnergy\_\allowbreak no\_\allowbreak homeomorphic\_\allowbreak opens}
+  (L6728) \\
+Disproof of Question~1.2 &
+  \leandecl{mathoverflow\_\allowbreak 144221} (L6764) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{BBE2015}
+R.~Balka, Z.~Buczolich, and M.~Elekes, \emph{A new fractal dimension: The
+  topological Hausdorff dimension}, Adv. Math. \textbf{274} (2015), 881--927,
+  \url{https://doi.org/10.1016/j.aim.2015.02.001}.
+
+\bibitem{Cantor1895}
+G.~Cantor, \emph{Beitr\"age zur Begr\"undung der transfiniten Mengenlehre},
+  Math. Ann. \textbf{46} (1895), no.~4, 481--512,
+  \url{https://doi.org/10.1007/BF02124929}.
+
+\bibitem{Hahn1914}
+H.~Hahn, \emph{Mengentheoretische Charakterisierung der stetigen Kurve},
+  Sitzungsber. Kaiserl. Akad. Wiss. Wien Math.-Naturwiss. Kl. \textbf{123}
+  (1914), Abt.~IIa, 2433--2489.
+
+\bibitem{Hausdorff1918}
+F.~Hausdorff, \emph{Dimension und \"ausseres Mass}, Math. Ann. \textbf{79}
+  (1918), no.~1--2, 157--179, \url{https://doi.org/10.1007/BF01457179}.
+
+\bibitem{Howroyd1995}
+J.~D.~Howroyd, \emph{On dimension and on the existence of sets of finite
+  positive Hausdorff measure}, Proc. London Math. Soc.~(3) \textbf{70}
+  (1995), no.~3, 581--604, \url{https://doi.org/10.1112/plms/s3-70.3.581}.
+
+\bibitem{Mattila1995}
+P.~Mattila, \emph{Geometry of Sets and Measures in Euclidean Spaces: Fractals
+  and Rectifiability}, Cambridge Stud. Adv. Math., vol.~44, Cambridge Univ.
+  Press, Cambridge, 1995, \url{https://doi.org/10.1017/CBO9780511623813}.
+
+\bibitem{Mazurkiewicz1920}
+S.~Mazurkiewicz, \emph{Sur les lignes de Jordan}, Fund. Math. \textbf{1}
+  (1920), 166--209, \url{https://doi.org/10.4064/fm-1-1-166-209}.
+
+\bibitem{Moore1928}
+R.~L.~Moore, \emph{Concerning triods in the plane and the junction points of
+  plane continua}, Proc. Natl. Acad. Sci. U.S.A. \textbf{14} (1928), no.~1,
+  85--88, \url{https://doi.org/10.1073/pnas.14.1.85}.
+
+\bibitem{Nadler1992}
+S.~B.~Nadler, Jr., \emph{Continuum Theory: An Introduction}, Monogr.
+  Textbooks Pure Appl. Math., vol.~158, Marcel Dekker, New York, 1992.
+
+\bibitem{Rogers1970}
+C.~A.~Rogers, \emph{Hausdorff Measures}, Cambridge Univ. Press, London--New
+  York, 1970; reissued with a foreword by K.~J.~Falconer, Cambridge Math.
+  Lib., Cambridge Univ. Press, Cambridge, 1998.
+
+\bibitem{Szpilrajn1937}
+E.~Szpilrajn, \emph{La dimension et la mesure}, Fund. Math. \textbf{28}
+  (1937), 81--89, \url{https://doi.org/10.4064/fm-28-1-81-89}.
+
+\bibitem{VanName2013}
+J.~Van Name, \emph{Can a compact metrizable space be determined by its
+  Hausdorff measures?}, MathOverflow question~144221, posed October~7, 2013
+  (with comments by P.~Majer), \url{https://mathoverflow.net/questions/144221}.
+
+\bibitem{Wazewski1923}
+T.~Wa\.zewski, \emph{Sur les courbes de Jordan ne renfermant aucune courbe
+  simple ferm\'ee de Jordan}, Ann. Soc. Polon. Math. \textbf{2} (1923),
+  49--170.
+
+\end{thebibliography}
+
+\end{document}
